@@ -1,9 +1,15 @@
 // src/Home.jsx
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "./supabase";
+import { AddTaskButton, RemoveTaskDialog, TaskDialog, TaskList } from "./LocoTasks";
+import { insertTextAtSelection, maintenanceCursorOffset, maintenanceLabel, maintenanceTemplate } from "./textShortcuts";
 
 export default function Home() {
   const [locos, setLocos] = useState([]);
+  const [taskEditor, setTaskEditor] = useState(null);
+  const [taskToRemove, setTaskToRemove] = useState(null);
+  const [taskLoadError, setTaskLoadError] = useState("");
+  const locoLoadRequestRef = useRef(0);
   const [editingLoco, setEditingLoco] = useState(null);
   const [editNotesText, setEditNotesText] = useState("");
   const [isSavingHistory, setIsSavingHistory] = useState(false);
@@ -71,14 +77,28 @@ export default function Home() {
     textarea.setSelectionRange(cursorPosition, cursorPosition);
   }, [editingLoco]);
 
+  function openTaskEditor(loco, task = null) {
+    setTaskEditor({ loco, task });
+  }
+
   async function loadLocos() {
-    const { data, error } = await supabase
+    const requestId = ++locoLoadRequestRef.current;
+    const activeLocos = (columns) => supabase
       .from("locomotives")
-      .select("*")
+      .select(columns)
       .eq("is_active", true)
       .eq("gone", false)
       .order("name", { ascending: true });
 
+    const withTasks = await activeLocos("*, locomotive_tasks(id, description, status, created_at)")
+      .order("created_at", { referencedTable: "locomotive_tasks" })
+      .order("id", { referencedTable: "locomotive_tasks" });
+    if (requestId !== locoLoadRequestRef.current) return;
+
+    const { data, error } = withTasks.error ? await activeLocos("*") : withTasks;
+    if (requestId !== locoLoadRequestRef.current) return;
+
+    setTaskLoadError(withTasks.error ? "Görevler yüklenemedi." : "");
     if (!error) {
       // Sadece lokomotif numarasına göre sıralama (durum değişince kaybolmasın)
       const sortedData = [...data].sort((a, b) => {
@@ -155,6 +175,11 @@ export default function Home() {
           loadLocos();
           loadLastLocoUpdate();
         }
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "locomotive_tasks" },
+        loadLocos
       )
       .subscribe();
 
@@ -405,21 +430,14 @@ export default function Home() {
     }
   }
 
-  function insertNoteText(text, cursorOffset = text.length) {
+  function insertNoteText(text, cursorOffset) {
     const textarea = editNotesTextareaRef.current;
-    const start = textarea?.selectionStart ?? editNotesText.length;
-    const end = textarea?.selectionEnd ?? start;
-    const before = editNotesText.slice(0, start);
-    const after = editNotesText.slice(end);
-    const prefix = before && !/\s$/.test(before) ? " " : "";
-    const suffix = after && !/^\s/.test(after) ? " " : "";
-    const updatedText = `${before}${prefix}${text}${suffix}${after}`;
-    const cursorPosition = before.length + prefix.length + cursorOffset;
+    const { value, cursor } = insertTextAtSelection(editNotesText, textarea, text, cursorOffset);
 
-    setEditNotesText(updatedText);
+    setEditNotesText(value);
     requestAnimationFrame(() => {
       textarea?.focus();
-      textarea?.setSelectionRange(cursorPosition, cursorPosition);
+      textarea?.setSelectionRange(cursor, cursor);
     });
   }
 
@@ -441,7 +459,7 @@ export default function Home() {
     const specialTexts = [
       { text: "İMDAT", bgColor: "#00897B", color: "white", borderColor: "#00695C", isTakip: false },
       { text: "Soğuk Sevk", bgColor: "#2196F3", color: "white", borderColor: "#1565C0", isTakip: false },
-      { text: "Bakım Yaklaşıyor", bgColor: "#FF9800", color: "white", borderColor: "#E65100", isTakip: false },
+      { text: maintenanceLabel, bgColor: "#FF9800", color: "white", borderColor: "#E65100", isTakip: false },
       { text: "Malzeme Bekler", bgColor: "#9C27B0", color: "white", borderColor: "#6A1B9A", isTakip: false },
       { text: "Takip:", bgColor: "#800020", color: "white", borderColor: "#5C0015", isTakip: true },
       { text: "Marş Yapma", bgColor: "#000000", color: "white", borderColor: "#333333", isTakip: false }
@@ -1352,6 +1370,10 @@ export default function Home() {
         </div>
       )}
 
+      {!showOldRecords && !showTrainLog && taskLoadError && (
+        <p className="loco-task-error" role="alert">{taskLoadError}</p>
+      )}
+
       {!showOldRecords && !showTrainLog && viewMode === 'kompakt' ? (
         // Kompakt Görünüm - Gruplara ayrılmış lokomotifler
         (() => {
@@ -1493,7 +1515,7 @@ export default function Home() {
             >
               {/* Loko Adı, Özel Durumlar ve Sil Butonu */}
               {viewMode === 'ozet' ? (
-                <div style={{ 
+                <div className="loco-task-summary-header" style={{
                   display: "flex",
                   justifyContent: "space-between",
                   alignItems: "flex-start",
@@ -1698,33 +1720,34 @@ export default function Home() {
                       </div>
                     )}
                   </div>
-                  <div 
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      openEditNotes(loco);
-                      setOzetStatusPopup(null);
-                    }}
-                    style={{ 
-                      fontSize: "0.85rem",
-                      color: "#666",
-                      flex: 1,
-                      textAlign: "left",
-                      lineHeight: "1.4",
-                      cursor: "pointer",
-                      padding: "4px 8px",
-                      minHeight: "36px",
-                      boxSizing: "border-box",
-                      borderRadius: "4px",
-                      transition: "background-color 0.2s"
-                    }}
-                    onMouseEnter={(e) => {
-                      e.currentTarget.style.backgroundColor = "#e3f2fd";
-                    }}
-                    onMouseLeave={(e) => {
-                      e.currentTarget.style.backgroundColor = "transparent";
-                    }}
-                    dangerouslySetInnerHTML={{ __html: loco.notes && loco.notes.trim() ? formatNotesWithStyles(loco.notes) : "" }}
-                  >
+                  <div className="loco-task-summary-notes">
+                    <div
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        openEditNotes(loco);
+                        setOzetStatusPopup(null);
+                      }}
+                      style={{
+                        fontSize: "0.85rem",
+                        color: "#666",
+                        textAlign: "left",
+                        lineHeight: "1.4",
+                        cursor: "pointer",
+                        padding: "4px 8px",
+                        minHeight: "36px",
+                        boxSizing: "border-box",
+                        borderRadius: "4px",
+                        transition: "background-color 0.2s"
+                      }}
+                      onMouseEnter={(e) => {
+                        e.currentTarget.style.backgroundColor = "#e3f2fd";
+                      }}
+                      onMouseLeave={(e) => {
+                        e.currentTarget.style.backgroundColor = "transparent";
+                      }}
+                      dangerouslySetInnerHTML={{ __html: loco.notes && loco.notes.trim() ? formatNotesWithStyles(loco.notes) : "" }}
+                    >
+                    </div>
                   </div>
                   <div style={{ display: "flex", gap: "4px", flexShrink: 0, alignItems: "center" }}>
                     <button
@@ -1749,6 +1772,7 @@ export default function Home() {
                     >
                       {loco.train ? "Tren gider" : "Depoda"}
                     </button>
+                    <AddTaskButton loco={loco} onOpen={openTaskEditor} />
                     <button
                       type="button"
                       onClick={(e) => {
@@ -1799,7 +1823,8 @@ export default function Home() {
                   justifyContent: "space-between",
                   alignItems: "center",
                   marginBottom: "15px",
-                  gap: "10px"
+                  gap: "10px",
+                  flexWrap: "wrap"
                 }}>
                   <div style={{ 
                     fontSize: "1.1rem",
@@ -1830,6 +1855,7 @@ export default function Home() {
                   >
                     {loco.train ? "Tren gider" : "Depoda"}
                   </button>
+                  <AddTaskButton loco={loco} onOpen={openTaskEditor} />
                   
                   <button
                     onClick={(e) => {
@@ -2010,6 +2036,11 @@ export default function Home() {
               </div>
               )}
 
+              {viewMode === 'ozet' && (
+                <div className="loco-task-summary-list">
+                  <TaskList loco={loco} onChange={loadLocos} onEdit={openTaskEditor} onRemove={setTaskToRemove} />
+                </div>
+              )}
             </div>
 
             {/* Notlar - Özet görünümde gösterilmiyor, yukarıda gösteriliyor */}
@@ -2064,12 +2095,25 @@ export default function Home() {
                     + Notlar için tıklayın
                   </div>
                 )}
+                <TaskList loco={loco} onChange={loadLocos} onEdit={openTaskEditor} onRemove={setTaskToRemove} />
               </>
             )}
           </div>
         );
         })
       ) : null}
+
+      {taskEditor && (
+        <TaskDialog {...taskEditor} onClose={() => setTaskEditor(null)} onSaved={loadLocos} />
+      )}
+
+      {taskToRemove && (
+        <RemoveTaskDialog
+          task={taskToRemove}
+          onClose={() => setTaskToRemove(null)}
+          onRemoved={loadLocos}
+        />
+      )}
 
       {/* Notlar Düzenleme Popup */}
       {editingLoco && (
@@ -2214,7 +2258,7 @@ export default function Home() {
               
               <button
                 onMouseDown={(e) => e.preventDefault()}
-                onClick={() => insertNoteText("Bakım Yaklaşıyor (KB km)", "Bakım Yaklaşıyor (KB".length)}
+                onClick={() => insertNoteText(maintenanceTemplate, maintenanceCursorOffset)}
                 style={{
                   padding: "6px 12px",
                   borderRadius: "4px",
@@ -2228,7 +2272,7 @@ export default function Home() {
                   whiteSpace: "nowrap"
                 }}
               >
-                Bakım Yaklaşıyor
+                {maintenanceLabel}
               </button>
               
               <button
@@ -3021,7 +3065,8 @@ export default function Home() {
                   justifyContent: "space-between",
                   alignItems: "center",
                   marginBottom: "15px",
-                  gap: "10px"
+                  gap: "10px",
+                  flexWrap: "wrap"
                 }}>
                   <div style={{ 
                     fontSize: "1.1rem",
@@ -3052,6 +3097,7 @@ export default function Home() {
                   >
                     {selectedLocoDetail.train ? "Tren gider" : "Depoda"}
                   </button>
+                  <AddTaskButton loco={selectedLocoDetail} onOpen={openTaskEditor} />
                   
                   <button
                     onClick={(e) => {
@@ -3276,6 +3322,8 @@ export default function Home() {
                   + Notlar için tıklayın
                 </div>
               )}
+
+              <TaskList loco={selectedLocoDetail} onChange={loadLocos} onEdit={openTaskEditor} onRemove={setTaskToRemove} />
 
               {/* WhatsApp Paylaş Butonu - En Altta */}
               <button

@@ -1,0 +1,215 @@
+.loco-task-add {
+  flex: 0 0 auto;
+  padding: 4px 7px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  background: #f1f5f9;
+  color: #1e293b;
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.loco-task-summary-notes {
+  flex: 1;
+  min-width: 0;
+}
+
+.loco-task-section {
+  display: flow-root;
+  background-color: #fff;
+}
+
+.loco-task-summary-list .loco-task-section {
+  background-color: transparent;
+}
+
+.loco-task-heading {
+  margin: 4px 15px 0;
+  color: #1e293b;
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-align: left;
+  text-decoration: underline;
+}
+
+.loco-task-list {
+  margin: 0;
+  padding: 4px 15px 12px 32px;
+  color: #1e293b;
+  font-size: 0.8rem;
+  text-align: left;
+}
+
+.loco-task-summary-list .loco-task-heading {
+  margin-inline-start: 8px;
+}
+
+.loco-task-summary-list .loco-task-list {
+  padding-inline-start: 25px;
+}
+
+.loco-task-list li + li {
+  margin-top: 5px;
+}
+
+.loco-task-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+.loco-task-row span {
+  overflow-wrap: anywhere;
+}
+
+.loco-task-status {
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: #e2e8f0;
+  color: #334155;
+  font-size: 0.75rem;
+}
+
+.loco-task-status[data-status="in_progress"] {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.loco-task-status[data-status="done"] {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.loco-task-edit,
+.loco-task-remove {
+  min-width: 28px;
+  min-height: 28px;
+  padding: 2px 5px;
+  border-radius: 6px;
+  background: #f1f5f9;
+  color: #334155;
+  font-size: 1rem;
+  line-height: 1;
+}
+
+.loco-task-remove {
+  background-color: #fee2e2;
+  color: #991b1b;
+}
+
+.loco-task-edit {
+  display: inline-grid;
+  place-items: center;
+}
+
+.loco-task-error {
+  margin: 6px 0;
+  color: #b91c1c;
+  font-size: 0.8rem;
+}
+
+.loco-task-dialog {
+  box-sizing: border-box;
+  width: min(420px, calc(100% - 32px));
+  padding: 20px;
+  border: 0;
+  border-radius: 12px;
+  background: #fff;
+  color: #1e293b;
+  color-scheme: light;
+  text-align: left;
+}
+
+.loco-task-dialog::backdrop {
+  background: rgb(15 23 42 / 55%);
+}
+
+.loco-task-dialog h2 {
+  margin: 0 0 12px;
+  font-size: 1.1rem;
+}
+
+.loco-task-dialog textarea {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  margin-top: 4px;
+  padding: 8px;
+  border: 1px solid #94a3b8;
+  border-radius: 6px;
+  font: inherit;
+  resize: vertical;
+}
+
+.loco-task-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.loco-task-maintenance-shortcut,
+.loco-task-maintenance-label {
+  border: 1px solid #e65100;
+  background-color: #ff9800;
+  color: #241500;
+  font-weight: 600;
+}
+
+.loco-task-maintenance-shortcut {
+  margin-top: 8px;
+  padding: 6px 12px;
+  border-radius: 4px;
+  font-size: 0.75rem;
+}
+
+.loco-task-maintenance-label {
+  display: inline-block;
+  padding: 2px 6px;
+  border-radius: 3px;
+  font-size: 0.75em;
+}
+
+.loco-task-dialog-actions button {
+  background: #e2e8f0;
+  color: #1e293b;
+}
+
+.loco-task-dialog-actions button[type="submit"] {
+  background: #0f766e;
+  color: #fff;
+}
+
+.loco-task-remove-description {
+  overflow-wrap: anywhere;
+}
+
+.loco-task-dialog-actions .loco-task-remove-confirm {
+  background-color: #b91c1c;
+  color: #fff;
+}
+
+.loco-task-dialog-actions .loco-task-archive-confirm {
+  background-color: #0f766e;
+  color: #fff;
+}
+
+.loco-task-dialog-actions button:disabled,
+.loco-task-status:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+
+@media (max-width: 480px) {
+  .loco-task-summary-header {
+    flex-wrap: wrap;
+  }
+
+  .loco-task-summary-header .loco-task-summary-notes {
+    flex-basis: 100%;
+    order: 1;
+  }
+}

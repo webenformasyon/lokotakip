@@ -1,3 +1,10 @@
+-- Görev özelliğini mevcut Supabase veritabanına eklemek için
+-- supabase/migrations/20261202000000_locomotive_tasks.sql dosyasını ayrı çalıştırın.
+-- Görev metnini düzenleme izni için ardından
+-- supabase/migrations/20261202001000_edit_locomotive_task_description.sql dosyasını çalıştırın.
+-- Görev kaldırma ve tarihçeye taşıma için
+-- supabase/migrations/20261202002000_remove_locomotive_tasks.sql dosyasını çalıştırın.
+
 -- ÖNCE MEVCUT YAPILARI SİL (Tekrar çalıştırma için)
 DROP TRIGGER IF EXISTS enforce_status_constraints ON locomotives;
 DROP TRIGGER IF EXISTS update_locomotives_timestamp ON locomotives;
