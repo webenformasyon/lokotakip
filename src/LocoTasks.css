@@ -151,8 +151,7 @@
   margin-top: 12px;
 }
 
-.loco-task-maintenance-shortcut,
-.loco-task-maintenance-label {
+.loco-task-maintenance-shortcut {
   border: 1px solid #e65100;
   background-color: #ff9800;
   color: #241500;
@@ -160,17 +159,48 @@
 }
 
 .loco-task-maintenance-shortcut {
-  margin-top: 8px;
   padding: 6px 12px;
   border-radius: 4px;
   font-size: 0.75rem;
 }
 
+.loco-task-maintenance-shortcuts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
 .loco-task-maintenance-label {
-  display: inline-block;
-  padding: 2px 6px;
+  color: #000;
+}
+
+.loco-task-maintenance-shortcut[data-overdue="true"] {
+  border-color: #991b1b;
+  background-color: #b91c1c;
+  color: #fff;
+}
+
+.loco-task-maintenance-value {
+  padding: 1px 4px;
   border-radius: 3px;
-  font-size: 0.75em;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.loco-task-maintenance-value[data-kind="type"] {
+  background-color: #dbeafe;
+  color: #1d4ed8;
+}
+
+.loco-task-maintenance-value[data-kind="remaining"] {
+  background-color: #fde047;
+  color: #422006;
+}
+
+.loco-task-maintenance-value[data-kind="overdue"] {
+  background-color: #b91c1c;
+  color: #fff;
 }
 
 .loco-task-dialog-actions button {

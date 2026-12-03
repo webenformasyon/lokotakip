@@ -9,6 +9,46 @@ const taskStatuses = [
   { value: "done", label: "Bitti" },
 ];
 
+const overdueMaintenanceLabel = "Bakım Geçmiş";
+const overdueMaintenanceTemplate = `${overdueMaintenanceLabel} (KB km)`;
+const overdueMaintenanceCursorOffset = `${overdueMaintenanceLabel} (KB`.length;
+const overdueMaintenancePattern = /geçm[ıiİ]ş/i;
+const maintenanceDetailsPattern = /^(\s*\()([^)]*)(\))/;
+const maintenanceTypePattern = /^KB\s*[123]$/i;
+const maintenanceValuePattern = /(\bKB\s*[123]\b|[+−-]?\d+(?:[., \u00a0]\d+)*\s*km\b)/gi;
+
+function renderTaskDescription(description) {
+  const parts = description.split(/(bak[ıiİ]m (?:yaklaş[ıiİ]yor|geçm[ıiİ]ş))/gi);
+
+  return parts.map((part, index) => {
+    if (index % 2) {
+      return (
+        <span className="loco-task-maintenance-label" key={index}>
+          {part}
+        </span>
+      );
+    }
+
+    const details = index > 0 && part.match(maintenanceDetailsPattern);
+    if (!details) return part;
+
+    const [, opening, values, closing] = details;
+    const overdue = overdueMaintenancePattern.test(parts[index - 1]);
+    return (
+      <span key={index}>
+        {opening}
+        {values.split(maintenanceValuePattern).map((value, valueIndex) => {
+          if (valueIndex % 2 === 0) return value;
+          const color = maintenanceTypePattern.test(value) ? "type" : overdue ? "overdue" : "remaining";
+          return <span className="loco-task-maintenance-value" data-kind={color} key={valueIndex}>{value}</span>;
+        })}
+        {closing}
+        {part.slice(details[0].length)}
+      </span>
+    );
+  });
+}
+
 export function AddTaskButton({ loco, onOpen }) {
   return (
     <button
@@ -58,13 +98,7 @@ function TaskRow({ task, onChange, onEdit, onRemove }) {
   return (
     <li>
       <div className="loco-task-row">
-        <span>
-          {task.description.split(/(bak[ıiİ]m yaklaş[ıiİ]yor)/gi).map((part, index) =>
-            index % 2
-              ? <span className="loco-task-maintenance-label" key={index}>{part}</span>
-              : part
-          )}
-        </span>
+        <span>{renderTaskDescription(task.description)}</span>
         <button
           type="button"
           className="loco-task-status"
@@ -117,8 +151,8 @@ export function TaskList({ loco, onChange, onEdit, onRemove }) {
 
   return (
     <div className="loco-task-section">
-      <p className="loco-task-heading">Yapılacaklar:</p>
-      <ul className="loco-task-list" aria-label="Yapılacaklar">
+      <p className="loco-task-heading">Yapılacaklar/Notlar:</p>
+      <ul className="loco-task-list" aria-label="Yapılacaklar/Notlar">
         {tasks.map((task) => (
           <TaskRow
             key={task.id}
@@ -154,10 +188,10 @@ export function TaskDialog({ loco, task, onClose, onSaved }) {
   const trimmedDescription = description.trim();
   const canSave = trimmedDescription && trimmedDescription !== task?.description;
 
-  function insertMaintenanceTask() {
+  function insertMaintenanceTask(template, cursorOffset) {
     const textarea = descriptionRef.current;
     const { value, cursor } = insertTextAtSelection(
-      description, textarea, maintenanceTemplate, maintenanceCursorOffset
+      description, textarea, template, cursorOffset
     );
     if (value.length > 350) {
       setError("Görev en fazla 350 karakter olabilir.");
@@ -230,15 +264,27 @@ export function TaskDialog({ loco, task, onClose, onSaved }) {
           disabled={saving}
           autoFocus
         />
-        <button
-          type="button"
-          className="loco-task-maintenance-shortcut"
-          onMouseDown={(event) => event.preventDefault()}
-          onClick={insertMaintenanceTask}
-          disabled={saving}
-        >
-          {maintenanceLabel}
-        </button>
+        <div className="loco-task-maintenance-shortcuts">
+          <button
+            type="button"
+            className="loco-task-maintenance-shortcut"
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => insertMaintenanceTask(maintenanceTemplate, maintenanceCursorOffset)}
+            disabled={saving}
+          >
+            {maintenanceLabel}
+          </button>
+          <button
+            type="button"
+            className="loco-task-maintenance-shortcut"
+            data-overdue="true"
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => insertMaintenanceTask(overdueMaintenanceTemplate, overdueMaintenanceCursorOffset)}
+            disabled={saving}
+          >
+            {overdueMaintenanceLabel}
+          </button>
+        </div>
         {error && <p className="loco-task-error" role="alert">{error}</p>}
         <div className="loco-task-dialog-actions">
           <button type="button" onClick={onClose} disabled={saving}>Vazgeç</button>

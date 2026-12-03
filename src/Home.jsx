@@ -26,6 +26,7 @@ export default function Home() {
   const [actionSheetLoco, setActionSheetLoco] = useState(null); // Action sheet için lokomotif
   const [actionSheetError, setActionSheetError] = useState("");
   const [whatsappMessage, setWhatsappMessage] = useState(""); // WhatsApp mesajı
+  const [includeWhatsappTasks, setIncludeWhatsappTasks] = useState(false);
   const [showWhatsappPreview, setShowWhatsappPreview] = useState(false); // WhatsApp önizleme
   const [viewMode, setViewMode] = useState(() => {
     // localStorage'dan oku, yoksa "liste" varsayılan
@@ -800,6 +801,16 @@ export default function Home() {
   }
 
 
+  function whatsappNotes(loco) {
+    const lines = [];
+    if (loco.notes?.trim()) lines.push(`Not: ${loco.notes}`);
+    if (includeWhatsappTasks && loco.locomotive_tasks?.length) {
+      lines.push("Yapılacaklar/Notlar:");
+      lines.push(...loco.locomotive_tasks.map((task) => `• ${task.description}`));
+    }
+    return lines.map((line) => `\n   ${line}`).join("");
+  }
+
   function generateWhatsAppMessage() {
     let message = `🚂 *Lokomotif Durumu*\n`;
     message += `📅 ${getTurkishDate()}\n`;
@@ -808,12 +819,7 @@ export default function Home() {
     for (const loco of locos) {
       const status = whatsappStatusText(loco);
       const statusIcon = whatsappStatusIcon(loco.status);
-      message += `${statusIcon} *${loco.name}* - ${status}`;
-      
-      if (loco.notes && loco.notes.trim()) {
-        message += `\n   Not: ${loco.notes}`;
-      }
-      message += `\n`;
+      message += `${statusIcon} *${loco.name}* - ${status}${whatsappNotes(loco)}\n`;
     }
     // Boş satırları temizle
     return message.replace(/\n{3,}/g, '\n\n').trim();
@@ -825,10 +831,7 @@ export default function Home() {
     let message = `${statusIcon} 🚂 *${loco.name}*\n\n`;
     message += `Durum: ${status}`;
     
-    if (loco.notes && loco.notes.trim()) {
-      message += `\n\nNot: ${loco.notes}`;
-    }
-    return message;
+    return message + whatsappNotes(loco);
   }
 
   function openWhatsAppPreview() {
@@ -869,6 +872,17 @@ export default function Home() {
         entry.note_text.toLocaleLowerCase("tr").includes(normalizedOldNotesSearch)
       )
     : oldNotes;
+
+  const whatsappNotesCheckbox = (
+    <label style={{ display: "flex", alignItems: "center", gap: "8px", marginTop: "20px", cursor: "pointer" }}>
+      <input
+        type="checkbox"
+        checked={includeWhatsappTasks}
+        onChange={(event) => setIncludeWhatsappTasks(event.target.checked)}
+      />
+      Yapılacaklar/Notlar dahil edilsin
+    </label>
+  );
 
   return (
     <div 
@@ -2092,7 +2106,7 @@ export default function Home() {
                       fontStyle: "italic"
                     }}
                   >
-                    + Notlar için tıklayın
+                    + Durum için tıklayın
                   </div>
                 )}
                 <TaskList loco={loco} onChange={loadLocos} onEdit={openTaskEditor} onRemove={setTaskToRemove} />
@@ -2554,6 +2568,8 @@ export default function Home() {
 
       {/* WhatsApp Paylaş Butonu - Kompakt görünümde gizle */}
       {viewMode !== 'kompakt' && !showOldRecords && !showTrainLog && (
+        <>
+        {whatsappNotesCheckbox}
         <button
           onClick={openWhatsAppPreview}
         style={{
@@ -2566,7 +2582,7 @@ export default function Home() {
           border: "none",
           borderRadius: "10px",
           cursor: "pointer",
-          marginTop: "20px",
+          marginTop: "8px",
           marginBottom: "20px",
           boxShadow: "0 4px 12px rgba(0,0,0,0.3)",
           display: "flex",
@@ -2578,6 +2594,7 @@ export default function Home() {
         <span style={{ fontSize: "1.2rem" }}>📱</span>
         WhatsApp'ta Paylaş
       </button>
+        </>
       )}
 
       {/* KB Modal Popup */}
@@ -3319,13 +3336,14 @@ export default function Home() {
                     fontStyle: "italic"
                   }}
                 >
-                  + Notlar için tıklayın
+                  + Durum için tıklayın
                 </div>
               )}
 
               <TaskList loco={selectedLocoDetail} onChange={loadLocos} onEdit={openTaskEditor} onRemove={setTaskToRemove} />
 
               {/* WhatsApp Paylaş Butonu - En Altta */}
+              {whatsappNotesCheckbox}
               <button
                 onClick={() => {
                   openWhatsAppPreview();
@@ -3340,7 +3358,7 @@ export default function Home() {
                   border: "none",
                   borderRadius: "12px",
                   cursor: "pointer",
-                  marginTop: "20px",
+                  marginTop: "8px",
                   boxShadow: "0 4px 12px rgba(37, 211, 102, 0.3)",
                   display: "flex",
                   alignItems: "center",
