@@ -4,6 +4,8 @@
 -- supabase/migrations/20261202001000_edit_locomotive_task_description.sql dosyasını çalıştırın.
 -- Görev kaldırma ve tarihçeye taşıma için
 -- supabase/migrations/20261202002000_remove_locomotive_tasks.sql dosyasını çalıştırın.
+-- Mevcut train sütununu metin türüne geçirmek için
+-- supabase/migrations/20261203000000_locomotive_train_description.sql dosyasını çalıştırın.
 
 -- ÖNCE MEVCUT YAPILARI SİL (Tekrar çalıştırma için)
 DROP TRIGGER IF EXISTS enforce_status_constraints ON locomotives;
@@ -20,7 +22,7 @@ create table locomotives (
   kb_type text check (kb_type in ('kb1', 'kb2', 'kb3', 's1', 's2', 's3')),
   faal_sub_status text check (faal_sub_status in ('bakimsiz', 'bakiliyor', 'hazir', 'yolda')),
   notes text default '',
-  train boolean not null default false,
+  train varchar(250) not null default 'Depoda',
   is_active boolean not null default true,
   gone boolean not null default false,
   created_at timestamp with time zone default now(),
@@ -81,8 +83,8 @@ ALTER TABLE locomotives ADD CONSTRAINT locomotives_kb_type_check CHECK (kb_type 
 ALTER TABLE locomotives DROP CONSTRAINT IF EXISTS locomotives_faal_sub_status_check;
 ALTER TABLE locomotives ADD CONSTRAINT locomotives_faal_sub_status_check CHECK (faal_sub_status IN ('bakimsiz', 'bakiliyor', 'hazir', 'yolda'));
 
--- MEVCUT VERİTABANI İÇİN: Tren toggle alanını ekle
-ALTER TABLE locomotives ADD COLUMN IF NOT EXISTS train boolean NOT NULL DEFAULT false;
+-- MEVCUT VERİTABANI İÇİN: Tren durumu alanını ekle
+ALTER TABLE locomotives ADD COLUMN IF NOT EXISTS train varchar(250) NOT NULL DEFAULT 'Depoda';
 
 -- BAĞIMSIZ NOT TARİHÇESİ TABLOSU
 CREATE TABLE IF NOT EXISTS locomotive_note_history (

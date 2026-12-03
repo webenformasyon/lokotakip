@@ -1,13 +1,75 @@
 // src/Home.jsx
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "./supabase";
-import { AddTaskButton, RemoveTaskDialog, TaskDialog, TaskList } from "./LocoTasks";
+import { AddTaskButton, TaskDialog, TaskList } from "./LocoTasks";
 import { insertTextAtSelection, maintenanceCursorOffset, maintenanceLabel, maintenanceTemplate } from "./textShortcuts";
+
+const homeTabs = [
+  { id: "liste", label: "Liste", icon: "📋" },
+  { id: "kompakt", label: "Kompakt", icon: "🔢" },
+  { id: "ozet", label: "Özet", icon: "📊" },
+  { id: "tarihce", label: "Tarihçe", icon: "📜" },
+  { id: "log", label: "LOG", icon: "🚂" },
+];
+
+const trainAssignments = [
+  "Depoda",
+  "Samsun-Amasya çalışır",
+  "Samsun-Zile çalışır",
+  "Samsun-Sivas çalışır",
+  "Ladik Destek yapar",
+  "Sivas'a tren gider",
+];
+
+function trainDescription(train) {
+  if (typeof train === "string") return train;
+  return train ? "Tren gider" : "Depoda";
+}
+
+function LocoCardFooter({ loco, onAddTask, onOpenAction }) {
+  const description = trainDescription(loco.train);
+  return (
+    <div className="loco-card-footer">
+      <AddTaskButton loco={loco} onOpen={onAddTask} />
+      <button
+        type="button"
+        className="loco-card-icon"
+        title="Depodan Gitmiş"
+        aria-label="Depodan Gitmiş"
+        aria-haspopup="dialog"
+        onClick={(event) => {
+          event.stopPropagation();
+          onOpenAction(loco, "gone");
+        }}
+      >
+        <span aria-hidden="true">🚂</span>
+      </button>
+      {description !== "Depoda" && <span>{description}</span>}
+    </div>
+  );
+}
+
+function DeleteLocoButton({ loco, onOpenAction }) {
+  return (
+    <button
+      type="button"
+      className="loco-card-icon loco-card-delete"
+      title="Lokomotifi sil"
+      aria-label={`${loco.name} lokomotifini sil`}
+      aria-haspopup="dialog"
+      onClick={(event) => {
+        event.stopPropagation();
+        onOpenAction(loco, "delete");
+      }}
+    >
+      <span aria-hidden="true">×</span>
+    </button>
+  );
+}
 
 export default function Home() {
   const [locos, setLocos] = useState([]);
   const [taskEditor, setTaskEditor] = useState(null);
-  const [taskToRemove, setTaskToRemove] = useState(null);
   const [taskLoadError, setTaskLoadError] = useState("");
   const locoLoadRequestRef = useRef(0);
   const [editingLoco, setEditingLoco] = useState(null);
@@ -25,8 +87,9 @@ export default function Home() {
   const [openFaalPopup, setOpenFaalPopup] = useState(null); // Hangi lokomotifin Faal popup'ı açık
   const [actionSheetLoco, setActionSheetLoco] = useState(null); // Action sheet için lokomotif
   const [actionSheetError, setActionSheetError] = useState("");
+  const [isSavingAction, setIsSavingAction] = useState(false);
   const [whatsappMessage, setWhatsappMessage] = useState(""); // WhatsApp mesajı
-  const [includeWhatsappTasks, setIncludeWhatsappTasks] = useState(false);
+  const [includeWhatsappNotesAndTasks, setIncludeWhatsappNotesAndTasks] = useState(false);
   const [showWhatsappPreview, setShowWhatsappPreview] = useState(false); // WhatsApp önizleme
   const [viewMode, setViewMode] = useState(() => {
     // localStorage'dan oku, yoksa "liste" varsayılan
@@ -109,7 +172,7 @@ export default function Home() {
       setLocos(sortedData);
       setSelectedLocoDetail((prev) => {
         if (!prev) return prev;
-        return sortedData.find((l) => l.id === prev.id) || prev;
+        return sortedData.find((l) => l.id === prev.id) || null;
       });
     }
   }
@@ -328,12 +391,18 @@ export default function Home() {
   }
 
   async function deleteLoco(locoId) {
-    await supabase
+    const { error } = await supabase
       .from("locomotives")
       .delete()
       .eq("id", locoId);
-    
+
+    if (error) {
+      setActionSheetError("Lokomotif silinemedi. Tekrar deneyin.");
+      return false;
+    }
+
     loadLocos();
+    return true;
   }
 
   async function markAsGone(locoId) {
@@ -351,20 +420,48 @@ export default function Home() {
     return true;
   }
 
-  async function toggleTrain(loco) {
-    const train = !loco.train;
-    const { error } = await supabase
+  function openLocoAction(loco, action) {
+    setOzetStatusPopup(null);
+    setActionSheetError("");
+    setActionSheetLoco({ ...loco, action });
+  }
+
+  async function saveTrainAssignment(train) {
+    const { id } = actionSheetLoco;
+    const { data, error } = await supabase
       .from("locomotives")
       .update({ train })
-      .eq("id", loco.id);
+      .eq("id", id)
+      .select("id")
+      .maybeSingle();
 
-    if (error) {
-      console.error("Train status update error:", error);
-      return;
+    if (error || !data) {
+      setActionSheetError("Tren durumu kaydedilemedi. Tekrar deneyin.");
+      return false;
     }
 
-    setLocos((current) => current.map((item) => item.id === loco.id ? { ...item, train } : item));
-    setSelectedLocoDetail((current) => current?.id === loco.id ? { ...current, train } : current);
+    setLocos((current) => current.map((item) => item.id === id ? { ...item, train } : item));
+    setSelectedLocoDetail((current) => current?.id === id ? { ...current, train } : current);
+    loadLocos();
+    return true;
+  }
+
+  async function confirmLocoAction(train) {
+    if (isSavingAction) return;
+    setIsSavingAction(true);
+    setActionSheetError("");
+
+    try {
+      const completed = train !== undefined
+        ? await saveTrainAssignment(train)
+        : actionSheetLoco.action === "gone"
+          ? await markAsGone(actionSheetLoco.id)
+          : await deleteLoco(actionSheetLoco.id);
+
+      if (completed) setActionSheetLoco(null);
+    } finally {
+      setIsSavingAction(false);
+    }
   }
 
   function openEditNotes(loco) {
@@ -647,8 +744,6 @@ export default function Home() {
   }
 
   function formatLastLocoUpdate(timestamp) {
-    if (!timestamp) return "Güncelleme yok";
-
     const date = new Date(timestamp);
     const months = ["Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara"];
     const days = ["Paz", "P.tesi", "Sal", "Çar", "Per", "Cum", "Cmt"];
@@ -792,26 +887,29 @@ export default function Home() {
     };
 
     locos.forEach(loco => {
-      if (stats.hasOwnProperty(loco.status)) {
+      if (Object.hasOwn(stats, loco.status)) {
         stats[loco.status]++;
       }
     });
 
-    return `F:${stats.faal} GF:${stats.gayri_faal} KB:${stats.bakimda} CT:${stats.cari_tamir}`;
+    return Object.entries(stats)
+      .filter(([, count]) => count > 0)
+      .map(([status, count]) => `${count} ${statusText(status)}`)
+      .join(", ");
   }
 
 
-  function whatsappNotes(loco) {
+  function whatsappNotes(loco, includeNotesAndTasks) {
     const lines = [];
     if (loco.notes?.trim()) lines.push(`Not: ${loco.notes}`);
-    if (includeWhatsappTasks && loco.locomotive_tasks?.length) {
+    if (includeNotesAndTasks && loco.locomotive_tasks?.length) {
       lines.push("Yapılacaklar/Notlar:");
       lines.push(...loco.locomotive_tasks.map((task) => `• ${task.description}`));
     }
     return lines.map((line) => `\n   ${line}`).join("");
   }
 
-  function generateWhatsAppMessage() {
+  function generateWhatsAppMessage(includeNotesAndTasks) {
     let message = `🚂 *Lokomotif Durumu*\n`;
     message += `📅 ${getTurkishDate()}\n`;
     message += `━━━━━━━━━━━━━━━\n`;
@@ -819,31 +917,21 @@ export default function Home() {
     for (const loco of locos) {
       const status = whatsappStatusText(loco);
       const statusIcon = whatsappStatusIcon(loco.status);
-      message += `${statusIcon} *${loco.name}* - ${status}${whatsappNotes(loco)}\n`;
+      message += `${statusIcon} *${loco.name}* - ${status}${whatsappNotes(loco, includeNotesAndTasks)}\n`;
     }
     // Boş satırları temizle
     return message.replace(/\n{3,}/g, '\n\n').trim();
   }
 
-  function generateWhatsAppMessageForSingleLoco(loco) {
-    const status = whatsappStatusText(loco);
-    const statusIcon = whatsappStatusIcon(loco.status);
-    let message = `${statusIcon} 🚂 *${loco.name}*\n\n`;
-    message += `Durum: ${status}`;
-    
-    return message + whatsappNotes(loco);
-  }
-
   function openWhatsAppPreview() {
-    const message = generateWhatsAppMessage();
-    setWhatsappMessage(message);
+    setWhatsappMessage(generateWhatsAppMessage(includeWhatsappNotesAndTasks));
     setShowWhatsappPreview(true);
   }
 
-  function openWhatsAppPreviewForSingleLoco(loco) {
-    const message = generateWhatsAppMessageForSingleLoco(loco);
-    setWhatsappMessage(message);
-    setShowWhatsappPreview(true);
+  function toggleWhatsappNotes(event) {
+    const includeNotesAndTasks = event.target.checked;
+    setIncludeWhatsappNotesAndTasks(includeNotesAndTasks);
+    setWhatsappMessage(generateWhatsAppMessage(includeNotesAndTasks));
   }
 
   function shareOnWhatsApp() {
@@ -873,240 +961,96 @@ export default function Home() {
       )
     : oldNotes;
 
-  const whatsappNotesCheckbox = (
-    <label style={{ display: "flex", alignItems: "center", gap: "8px", marginTop: "20px", cursor: "pointer" }}>
-      <input
-        type="checkbox"
-        checked={includeWhatsappTasks}
-        onChange={(event) => setIncludeWhatsappTasks(event.target.checked)}
-      />
-      Yapılacaklar/Notlar dahil edilsin
-    </label>
-  );
+  const activeTab = showOldRecords ? "tarihce" : showTrainLog ? "log" : viewMode;
+
+  function selectHomeTab(tab) {
+    if (tab === activeTab) return;
+
+    const showHistory = tab === "tarihce";
+    const showLog = tab === "log";
+    setShowOldRecords(showHistory);
+    setShowTrainLog(showLog);
+    showOldRecordsRef.current = showHistory;
+    showTrainLogRef.current = showLog;
+
+    if (showHistory) {
+      loadOldNotes();
+    } else if (showLog) {
+      loadTrainLog();
+    } else {
+      setViewMode(tab);
+      if (showOldRecords || showTrainLog) loadLocos();
+    }
+    window.scrollTo(0, 0);
+  }
 
   return (
-    <div 
-      style={{ 
-        padding: "15px",
-        maxWidth: "100%",
-        margin: "0 auto",
-        paddingBottom: "100px"
-      }}
+    <div className="home-content"
       onClick={() => {
         setOpenKbPopup(null);
         setOpenFaalPopup(null);
         setOzetStatusPopup(null);
       }}
     >
-      <div style={{
-        display: "flex",
-        flexDirection: "column",
-        marginBottom: "1.5rem"
-      }}>
-        <div style={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          marginBottom: "10px"
-        }}>
-          <h2 style={{ 
-            fontSize: "1.35rem",
-            fontWeight: "bold",
-            margin: 0
-          }}>
+      <div className="home-loco-meta">
+        {showOldRecords || showTrainLog ? (
+          <h2 className="home-archive-heading">
             {showOldRecords
               ? `Tarihçe (${oldNotes.length}${hasMoreOldNotes ? "+" : ""})`
-              : showTrainLog
-                ? `LOG (${trainDepartures.length}${hasMoreTrainLog ? "+" : ""})`
-                : `${locos.length} Lokomotif`}
+              : `LOG (${trainDepartures.length}${hasMoreTrainLog ? "+" : ""})`}
           </h2>
-          <div style={{
-            display: "flex",
-            alignItems: "center",
-            gap: "10px"
-          }}>
-            {!showOldRecords && !showTrainLog && <div style={{ 
-              fontSize: "0.85rem",
-              color: "#666",
-              fontWeight: "normal"
-            }}>
-              {getStatusStats()}
-            </div>}
-            {/* Yenile Butonu - İstatistiğin sağında */}
-            <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: "3px" }}>
-              <button
-                onClick={refreshManually}
-                disabled={isRefreshing}
-                aria-label={isRefreshing ? "Yenileniyor" : "Yenile"}
-                style={{
-                  width: "40px",
-                  height: "40px",
-                  padding: 0,
-                  fontSize: "1.2rem",
-                  backgroundColor: isRefreshing ? "#1976d2" : "#2196F3",
-                  color: "white",
-                  border: "none",
-                  borderRadius: "50%",
-                  cursor: isRefreshing ? "wait" : "pointer",
-                  transition: "all 0.2s",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  flexShrink: 0,
-                  opacity: isRefreshing ? 0.8 : 1
-                }}
-                onMouseEnter={(e) => {
-                  if (!isRefreshing) {
-                    e.currentTarget.style.transform = "scale(1.08)";
-                    e.currentTarget.style.backgroundColor = "#1976d2";
-                  }
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.transform = "scale(1)";
-                  e.currentTarget.style.backgroundColor = isRefreshing ? "#1976d2" : "#2196F3";
-                }}
-                title={isRefreshing ? "Yenileniyor..." : "Yenile"}
-              >
-                <span className={isRefreshing ? "refresh-spinner" : ""}>🔄</span>
-              </button>
-              <span style={{ fontSize: "0.62rem", color: "#666", whiteSpace: "nowrap", lineHeight: 1.2 }}>
-                {formatLastLocoUpdate(lastLocoUpdateAt)}
-              </span>
-            </div>
-          </div>
-        </div>
-        <div className="home-view-controls" style={{
-          display: "flex",
-          alignItems: "center",
-          gap: "10px",
-          justifyContent: "flex-start"
-        }}>
-          <div className="home-view-mode-group" style={{ display: "flex", gap: "8px" }}>
-            <button
-              className="home-view-mode-button"
-              onClick={() => {
-                setViewMode('liste');
-                setShowOldRecords(false);
-                setShowTrainLog(false);
-                showOldRecordsRef.current = false;
-                showTrainLogRef.current = false;
-              }}
-              style={{
-                padding: "8px 16px",
-                fontSize: "0.85rem",
-                fontWeight: "bold",
-                backgroundColor: viewMode === 'liste' ? "#4CAF50" : "#666",
-                color: "white",
-                border: "none",
-                borderRadius: "6px",
-                cursor: "pointer",
-                whiteSpace: "nowrap",
-                transition: "all 0.2s"
-              }}
-            >
-              📋 Liste
-            </button>
-            <button
-              className="home-view-mode-button"
-              onClick={() => {
-                setViewMode('kompakt');
-                setShowOldRecords(false);
-                setShowTrainLog(false);
-                showOldRecordsRef.current = false;
-                showTrainLogRef.current = false;
-              }}
-              style={{
-                padding: "8px 16px",
-                fontSize: "0.85rem",
-                fontWeight: "bold",
-                backgroundColor: viewMode === 'kompakt' ? "#4CAF50" : "#666",
-                color: "white",
-                border: "none",
-                borderRadius: "6px",
-                cursor: "pointer",
-                whiteSpace: "nowrap",
-                transition: "all 0.2s"
-              }}
-            >
-              🔢 Kompakt
-            </button>
-            <button
-              className="home-view-mode-button"
-              onClick={() => {
-                setViewMode('ozet');
-                setShowOldRecords(false);
-                setShowTrainLog(false);
-                showOldRecordsRef.current = false;
-                showTrainLogRef.current = false;
-              }}
-              style={{
-                padding: "8px 16px",
-                fontSize: "0.85rem",
-                fontWeight: "bold",
-                backgroundColor: viewMode === 'ozet' ? "#2196F3" : "#666",
-                color: "white",
-                border: "none",
-                borderRadius: "6px",
-                cursor: "pointer",
-                whiteSpace: "nowrap",
-                transition: "all 0.2s"
-              }}
-            >
-              📊 Özet
-            </button>
-          </div>
-          <button
-            className="home-view-archive-tab"
-            onClick={() => {
-              const nextShowOldRecords = !showOldRecords;
-              setShowOldRecords(nextShowOldRecords);
-              setShowTrainLog(false);
-              showOldRecordsRef.current = nextShowOldRecords;
-              showTrainLogRef.current = false;
-              if (nextShowOldRecords) loadOldNotes();
-              else loadLocos();
-            }}
-            style={{
-              padding: "8px 16px",
-              fontSize: "0.85rem",
-              fontWeight: "bold",
-              backgroundColor: showOldRecords ? "#800020" : "#666",
-              color: "white",
-              border: "none",
-              borderRadius: "6px",
-              cursor: "pointer",
-              whiteSpace: "nowrap"
-            }}
+        ) : (
+          <span className="home-status-stats">{getStatusStats()}</span>
+        )}
+        {!showOldRecords && !showTrainLog && (
+          <span className="home-last-update">
+            Son Değiştirme: {lastLocoUpdateAt
+              ? <time dateTime={lastLocoUpdateAt}>{formatLastLocoUpdate(lastLocoUpdateAt)}</time>
+              : "Güncelleme yok"}
+          </span>
+        )}
+        <button
+          type="button"
+          className="home-refresh-button"
+          onClick={refreshManually}
+          disabled={isRefreshing}
+          aria-label={isRefreshing ? "Yenileniyor" : "Yenile"}
+          title={isRefreshing ? "Yenileniyor…" : "Yenile"}
+        >
+          <svg
+            className="home-refresh-icon"
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
           >
-            📜 Tarihçe
-          </button>
-          <button
-            className="home-view-archive-tab"
-            onClick={() => {
-              const nextShowTrainLog = !showTrainLog;
-              setShowTrainLog(nextShowTrainLog);
-              setShowOldRecords(false);
-              showTrainLogRef.current = nextShowTrainLog;
-              showOldRecordsRef.current = false;
-              if (nextShowTrainLog) loadTrainLog();
-              else loadLocos();
-            }}
-            style={{
-              padding: "8px 16px",
-              fontSize: "0.85rem",
-              fontWeight: "bold",
-              backgroundColor: showTrainLog ? "#00897B" : "#666",
-              color: "white",
-              border: "none",
-              borderRadius: "6px",
-              cursor: "pointer",
-              whiteSpace: "nowrap"
-            }}
-          >
-            LOG
-          </button>
-        </div>
+            <path d="M20 7v5h-5M4 17v-5h5" />
+            <path d="M6.1 7.4A7 7 0 0 1 18 6l2 6M4 12l2 6a7 7 0 0 0 11.9-1.4" />
+          </svg>
+        </button>
       </div>
+
+      <nav className="home-tab-bar" aria-label="Lokomotif görünümleri">
+        <div className="home-tab-items">
+          {homeTabs.map(({ id, label, icon }) => (
+            <button
+              key={id}
+              type="button"
+              className="home-tab"
+              aria-current={activeTab === id ? "page" : undefined}
+              onClick={() => selectHomeTab(id)}
+            >
+              <span className="home-tab-icon" aria-hidden="true">{icon}</span>
+              <span>{label}</span>
+            </button>
+          ))}
+        </div>
+      </nav>
 
       {/* Eski Kayıtlar Listesi */}
       {showOldRecords && (
@@ -1764,71 +1708,7 @@ export default function Home() {
                     </div>
                   </div>
                   <div style={{ display: "flex", gap: "4px", flexShrink: 0, alignItems: "center" }}>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        toggleTrain(loco);
-                      }}
-                      title={loco.train ? "Depoda olarak işaretle" : "Tren gider olarak işaretle"}
-                      style={{
-                        padding: "4px 6px",
-                        fontSize: "0.65rem",
-                        fontWeight: "bold",
-                        lineHeight: 1.2,
-                        backgroundColor: loco.train ? "#FF9800" : "#009688",
-                        color: "white",
-                        border: "none",
-                        borderRadius: "4px",
-                        cursor: "pointer",
-                        whiteSpace: "nowrap"
-                      }}
-                    >
-                      {loco.train ? "Tren gider" : "Depoda"}
-                    </button>
-                    <AddTaskButton loco={loco} onOpen={openTaskEditor} />
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setOzetStatusPopup(null);
-                        setActionSheetLoco({ ...loco, action: 'gone' });
-                      }}
-                      title="Depodan Gitmiş"
-                      style={{
-                        padding: "4px 6px",
-                        fontSize: "1rem",
-                        lineHeight: 1,
-                        backgroundColor: "#FF9800",
-                        color: "white",
-                        border: "none",
-                        borderRadius: "4px",
-                        cursor: "pointer"
-                      }}
-                    >
-                      🚂
-                    </button>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setOzetStatusPopup(null);
-                        setActionSheetLoco({ ...loco, action: 'delete' });
-                      }}
-                      title="Sil"
-                      style={{
-                        padding: "4px 6px",
-                        fontSize: "1rem",
-                        lineHeight: 1,
-                        backgroundColor: "#f44336",
-                        color: "white",
-                        border: "none",
-                        borderRadius: "4px",
-                        cursor: "pointer"
-                      }}
-                    >
-                      ✕
-                    </button>
+                    <DeleteLocoButton loco={loco} onOpenAction={openLocoAction} />
                   </div>
                 </div>
               ) : (
@@ -1849,65 +1729,8 @@ export default function Home() {
                     🚂 {loco.name}
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      toggleTrain(loco);
-                    }}
-                    style={{
-                      padding: "8px 12px",
-                      fontSize: "0.75rem",
-                      backgroundColor: loco.train ? "#FF9800" : "#009688",
-                      color: "white",
-                      border: "none",
-                      borderRadius: "6px",
-                      cursor: "pointer",
-                      fontWeight: "bold",
-                      whiteSpace: "nowrap"
-                    }}
-                  >
-                    {loco.train ? "Tren gider" : "Depoda"}
-                  </button>
-                  <AddTaskButton loco={loco} onOpen={openTaskEditor} />
                   
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setActionSheetLoco({ ...loco, action: 'gone' });
-                    }}
-                    style={{
-                      padding: "8px 12px",
-                      fontSize: "0.75rem",
-                      backgroundColor: "#FF9800",
-                      color: "white",
-                      border: "none",
-                      borderRadius: "6px",
-                      cursor: "pointer",
-                      fontWeight: "bold"
-                    }}
-                  >
-                    📦 Depodan Gitmiş
-                  </button>
-                  
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setActionSheetLoco({ ...loco, action: 'delete' });
-                    }}
-                    style={{
-                      padding: "8px 12px",
-                      fontSize: "0.75rem",
-                      backgroundColor: "#f44336",
-                      color: "white",
-                      border: "none",
-                      borderRadius: "6px",
-                      cursor: "pointer",
-                      fontWeight: "bold"
-                    }}
-                  >
-                    🗑️ Sil
-                  </button>
+                  <DeleteLocoButton loco={loco} onOpenAction={openLocoAction} />
                 </div>
               )}
               
@@ -2052,7 +1875,7 @@ export default function Home() {
 
               {viewMode === 'ozet' && (
                 <div className="loco-task-summary-list">
-                  <TaskList loco={loco} onChange={loadLocos} onEdit={openTaskEditor} onRemove={setTaskToRemove} />
+                  <TaskList loco={loco} onChange={loadLocos} onEdit={openTaskEditor} />
                 </div>
               )}
             </div>
@@ -2109,9 +1932,10 @@ export default function Home() {
                     + Durum için tıklayın
                   </div>
                 )}
-                <TaskList loco={loco} onChange={loadLocos} onEdit={openTaskEditor} onRemove={setTaskToRemove} />
+                <TaskList loco={loco} onChange={loadLocos} onEdit={openTaskEditor} />
               </>
             )}
+            <LocoCardFooter loco={loco} onAddTask={openTaskEditor} onOpenAction={openLocoAction} />
           </div>
         );
         })
@@ -2119,14 +1943,6 @@ export default function Home() {
 
       {taskEditor && (
         <TaskDialog {...taskEditor} onClose={() => setTaskEditor(null)} onSaved={loadLocos} />
-      )}
-
-      {taskToRemove && (
-        <RemoveTaskDialog
-          task={taskToRemove}
-          onClose={() => setTaskToRemove(null)}
-          onRemoved={loadLocos}
-        />
       )}
 
       {/* Notlar Düzenleme Popup */}
@@ -2568,33 +2384,30 @@ export default function Home() {
 
       {/* WhatsApp Paylaş Butonu - Kompakt görünümde gizle */}
       {viewMode !== 'kompakt' && !showOldRecords && !showTrainLog && (
-        <>
-        {whatsappNotesCheckbox}
         <button
           onClick={openWhatsAppPreview}
-        style={{
-          width: "100%",
-          padding: "18px",
-          fontSize: "0.95rem",
-          fontWeight: "bold",
-          backgroundColor: "#25D366",
-          color: "white",
-          border: "none",
-          borderRadius: "10px",
-          cursor: "pointer",
-          marginTop: "8px",
-          marginBottom: "20px",
-          boxShadow: "0 4px 12px rgba(0,0,0,0.3)",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          gap: "12px"
-        }}
-      >
-        <span style={{ fontSize: "1.2rem" }}>📱</span>
-        WhatsApp'ta Paylaş
-      </button>
-        </>
+          style={{
+            width: "100%",
+            padding: "18px",
+            fontSize: "0.95rem",
+            fontWeight: "bold",
+            backgroundColor: "#25D366",
+            color: "white",
+            border: "none",
+            borderRadius: "10px",
+            cursor: "pointer",
+            marginTop: "8px",
+            marginBottom: "20px",
+            boxShadow: "0 4px 12px rgba(0,0,0,0.3)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: "12px"
+          }}
+        >
+          <span style={{ fontSize: "1.2rem" }}>📱</span>
+          WhatsApp'ta Paylaş
+        </button>
       )}
 
       {/* KB Modal Popup */}
@@ -2808,7 +2621,7 @@ export default function Home() {
       {actionSheetLoco && (
         <div
           onClick={(e) => {
-            if (e.target === e.currentTarget) {
+            if (e.target === e.currentTarget && !isSavingAction) {
               setActionSheetLoco(null);
             }
           }}
@@ -2822,10 +2635,14 @@ export default function Home() {
             display: "flex",
             alignItems: "flex-end",
             justifyContent: "center",
-            zIndex: 3000
+            zIndex: 4500
           }}
         >
           <div
+            className="train-action-sheet"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="loco-action-title"
             onClick={(e) => e.stopPropagation()}
             style={{
               backgroundColor: "white",
@@ -2833,7 +2650,6 @@ export default function Home() {
               borderTopRightRadius: "20px",
               width: "100%",
               maxWidth: "500px",
-              padding: "20px",
               boxShadow: "0 -4px 20px rgba(0,0,0,0.3)"
             }}
           >
@@ -2844,14 +2660,14 @@ export default function Home() {
               borderRadius: "2px",
               margin: "0 auto 20px"
             }} />
-            <h3 style={{
+            <h3 id="loco-action-title" style={{
               marginTop: 0,
               marginBottom: "10px",
               fontSize: "1.1rem",
               fontWeight: "bold",
               textAlign: "center"
             }}>
-              {actionSheetLoco.action === 'gone' ? 'Depodan Gitmiş' : 'Sil'}
+              {actionSheetLoco.name} · {actionSheetLoco.action === 'gone' ? 'Tren durumu' : 'Sil'}
             </h3>
             <p style={{
               marginTop: 0,
@@ -2860,8 +2676,8 @@ export default function Home() {
               textAlign: "center",
               color: "#666"
             }}>
-              {actionSheetLoco.action === 'gone' 
-                ? `${actionSheetLoco.name} tren kaydına eklenip lokomotif kayıtlarından silinecek. Devam etmek istiyor musunuz?`
+              {actionSheetLoco.action === 'gone'
+                ? "Depodan Gitmiş seçildiğinde lokomotif LOG kaydına eklenir ve aktif listeden kaldırılır."
                 : `${actionSheetLoco.name} lokomotifini kaldırmak istediğinize emin misiniz?`}
             </p>
             {actionSheetError && (
@@ -2869,18 +2685,23 @@ export default function Home() {
                 {actionSheetError}
               </p>
             )}
-            <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+            <div className="train-action-options">
+              {actionSheetLoco.action === "gone" && trainAssignments.map((train) => (
+                <button
+                  key={train}
+                  type="button"
+                  className="train-assignment-option"
+                  aria-pressed={trainDescription(actionSheetLoco.train) === train}
+                  disabled={isSavingAction}
+                  onClick={() => confirmLocoAction(train)}
+                >
+                  {train}
+                </button>
+              ))}
               <button
-                onClick={async () => {
-                  setActionSheetError("");
-                  let completed = true;
-                  if (actionSheetLoco.action === 'gone') {
-                    completed = await markAsGone(actionSheetLoco.id);
-                  } else if (actionSheetLoco.action === 'delete') {
-                    deleteLoco(actionSheetLoco.id);
-                  }
-                  if (completed) setActionSheetLoco(null);
-                }}
+                type="button"
+                disabled={isSavingAction}
+                onClick={() => confirmLocoAction()}
                 style={{
                   padding: "18px",
                   fontSize: "1rem",
@@ -2892,9 +2713,11 @@ export default function Home() {
                   cursor: "pointer"
                 }}
               >
-                {actionSheetLoco.action === 'gone' ? '📦 Evet, Depodan Gitmiş' : '🗑️ Evet, Sil'}
+                {actionSheetLoco.action === 'gone' ? '📦 Depodan Gitmiş' : '🗑️ Evet, Sil'}
               </button>
               <button
+                type="button"
+                disabled={isSavingAction}
                 onClick={() => setActionSheetLoco(null)}
                 style={{
                   padding: "18px",
@@ -2945,8 +2768,8 @@ export default function Home() {
               maxWidth: "90vw",
               width: "100%",
               boxShadow: "0 8px 32px rgba(0,0,0,0.3)",
-              maxHeight: "90vh",
-              height: "90vh",
+              boxSizing: "border-box",
+              height: "min(90dvh, 100%)",
               display: "flex",
               flexDirection: "column"
             }}
@@ -2961,12 +2784,21 @@ export default function Home() {
             }}>
               WhatsApp Mesajı Önizleme
             </h3>
+            <label className="whatsapp-preview-option">
+              <input
+                type="checkbox"
+                checked={includeWhatsappNotesAndTasks}
+                onChange={toggleWhatsappNotes}
+              />
+              Yapılacaklar/Notlar dahil edilsin
+            </label>
             <textarea
+              aria-label="WhatsApp mesajı"
               value={whatsappMessage}
               onChange={(e) => setWhatsappMessage(e.target.value)}
               style={{
                 flex: 1,
-                minHeight: "60vh",
+                minHeight: 0,
                 width: "100%",
                 padding: "15px",
                 fontSize: "0.9rem",
@@ -2974,7 +2806,7 @@ export default function Home() {
                 borderRadius: "8px",
                 boxSizing: "border-box",
                 marginBottom: "20px",
-                resize: "vertical",
+                resize: "none",
                 lineHeight: "1.5",
                 fontFamily: "monospace"
               }}
@@ -3028,14 +2860,14 @@ export default function Home() {
             top: 0,
             left: 0,
             right: 0,
-            bottom: 0,
+            bottom: "var(--home-tab-bar-space)",
             backgroundColor: "transparent",
             display: "flex",
             alignItems: "flex-end",
             justifyContent: "center",
             zIndex: 3000,
             padding: "20px",
-            paddingBottom: "40px",
+            paddingBottom: "12px",
             overflowY: "auto",
             pointerEvents: "none"
           }}
@@ -3048,7 +2880,8 @@ export default function Home() {
               padding: "20px",
               maxWidth: "600px",
               width: "100%",
-              maxHeight: "90vh",
+              maxHeight: "100%",
+              boxSizing: "border-box",
               overflowY: "auto",
               boxShadow: "0 8px 32px rgba(0,0,0,0.3)",
               position: "relative",
@@ -3094,67 +2927,8 @@ export default function Home() {
                     🚂 {selectedLocoDetail.name}
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      toggleTrain(selectedLocoDetail);
-                    }}
-                    style={{
-                      padding: "8px 12px",
-                      fontSize: "0.75rem",
-                      backgroundColor: selectedLocoDetail.train ? "#FF9800" : "#009688",
-                      color: "white",
-                      border: "none",
-                      borderRadius: "6px",
-                      cursor: "pointer",
-                      fontWeight: "bold",
-                      whiteSpace: "nowrap"
-                    }}
-                  >
-                    {selectedLocoDetail.train ? "Tren gider" : "Depoda"}
-                  </button>
-                  <AddTaskButton loco={selectedLocoDetail} onOpen={openTaskEditor} />
                   
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setActionSheetLoco({ ...selectedLocoDetail, action: 'gone' });
-                      setSelectedLocoDetail(null);
-                    }}
-                    style={{
-                      padding: "8px 12px",
-                      fontSize: "0.75rem",
-                      backgroundColor: "#FF9800",
-                      color: "white",
-                      border: "none",
-                      borderRadius: "6px",
-                      cursor: "pointer",
-                      fontWeight: "bold"
-                    }}
-                  >
-                    📦 Depodan Gitmiş
-                  </button>
-                  
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setActionSheetLoco({ ...selectedLocoDetail, action: 'delete' });
-                      setSelectedLocoDetail(null);
-                    }}
-                    style={{
-                      padding: "8px 12px",
-                      fontSize: "0.75rem",
-                      backgroundColor: "#f44336",
-                      color: "white",
-                      border: "none",
-                      borderRadius: "6px",
-                      cursor: "pointer",
-                      fontWeight: "bold"
-                    }}
-                  >
-                    🗑️ Sil
-                  </button>
+                  <DeleteLocoButton loco={selectedLocoDetail} onOpenAction={openLocoAction} />
                 </div>
                 
                 {/* Durum Switch/Tab */}
@@ -3340,10 +3114,11 @@ export default function Home() {
                 </div>
               )}
 
-              <TaskList loco={selectedLocoDetail} onChange={loadLocos} onEdit={openTaskEditor} onRemove={setTaskToRemove} />
+              <TaskList loco={selectedLocoDetail} onChange={loadLocos} onEdit={openTaskEditor} />
+
+              <LocoCardFooter loco={selectedLocoDetail} onAddTask={openTaskEditor} onOpenAction={openLocoAction} />
 
               {/* WhatsApp Paylaş Butonu - En Altta */}
-              {whatsappNotesCheckbox}
               <button
                 onClick={() => {
                   openWhatsAppPreview();

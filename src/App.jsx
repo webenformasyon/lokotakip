@@ -9,15 +9,16 @@ export default function App() {
   if (screen === "add") return <AddLoco onBack={() => setScreen("home")} />;
 
   return (
-    <div>
+    <div className="home-screen">
       <Home />
 
       <button
         onClick={() => setScreen("add")}
+        aria-label="Lokomotif ekle"
         style={{
           position: "fixed",
-          bottom: "80px",
-          right: "20px",
+          bottom: "calc(var(--home-tab-bar-space) + 16px)",
+          right: "max(20px, env(safe-area-inset-right))",
           width: "60px",
           height: "60px",
           padding: "0",
@@ -33,7 +34,7 @@ export default function App() {
           alignItems: "center",
           justifyContent: "center",
           transition: "all 0.3s",
-          zIndex: 4000
+          zIndex: 1100
         }}
         onMouseEnter={(e) => {
           e.currentTarget.style.transform = "scale(1.1)";

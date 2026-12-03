@@ -1,13 +1,14 @@
 .loco-task-add {
+  display: inline-grid;
+  place-items: center;
   flex: 0 0 auto;
-  padding: 4px 7px;
+  min-width: 28px;
+  min-height: 28px;
+  padding: 4px 6px;
   border: 1px solid #cbd5e1;
   border-radius: 6px;
   background: #f1f5f9;
   color: #1e293b;
-  font-size: 1rem;
-  font-weight: 700;
-  line-height: 1;
 }
 
 .loco-task-summary-notes {
@@ -60,8 +61,20 @@
   gap: 4px 8px;
 }
 
-.loco-task-row span {
+.loco-task-description {
+  min-width: 0;
+  max-width: 100%;
+  padding: 2px 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
   overflow-wrap: anywhere;
+}
+
+.loco-task-description:hover {
+  text-decoration: underline;
 }
 
 .loco-task-status {
@@ -80,28 +93,6 @@
 .loco-task-status[data-status="done"] {
   background: #dcfce7;
   color: #166534;
-}
-
-.loco-task-edit,
-.loco-task-remove {
-  min-width: 28px;
-  min-height: 28px;
-  padding: 2px 5px;
-  border-radius: 6px;
-  background: #f1f5f9;
-  color: #334155;
-  font-size: 1rem;
-  line-height: 1;
-}
-
-.loco-task-remove {
-  background-color: #fee2e2;
-  color: #991b1b;
-}
-
-.loco-task-edit {
-  display: inline-grid;
-  place-items: center;
 }
 
 .loco-task-error {

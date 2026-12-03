@@ -56,17 +56,30 @@ export function AddTaskButton({ loco, onOpen }) {
       className="loco-task-add"
       aria-label={`${loco.name} için görev ekle`}
       title="Görev ekle"
+      aria-haspopup="dialog"
       onClick={(event) => {
         event.stopPropagation();
         onOpen(loco);
       }}
     >
-      +
+      <svg
+        width="17"
+        height="17"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        <path d="m3 6 2 2 4-4M12 6h9M3 12l2 2 4-4M12 12h9M3 18l2 2 4-4M12 18h9" />
+      </svg>
     </button>
   );
 }
 
-function TaskRow({ task, onChange, onEdit, onRemove }) {
+function TaskRow({ task, onChange, onEdit }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const index = taskStatuses.findIndex(({ value }) => value === task.status);
@@ -98,7 +111,14 @@ function TaskRow({ task, onChange, onEdit, onRemove }) {
   return (
     <li>
       <div className="loco-task-row">
-        <span>{renderTaskDescription(task.description)}</span>
+        <button
+          type="button"
+          className="loco-task-description"
+          title="Görevi düzenle"
+          onClick={() => onEdit(task)}
+        >
+          {renderTaskDescription(task.description)}
+        </button>
         <button
           type="button"
           className="loco-task-status"
@@ -109,43 +129,13 @@ function TaskRow({ task, onChange, onEdit, onRemove }) {
         >
           {taskStatuses[index].label}
         </button>
-        <button
-          type="button"
-          className="loco-task-edit"
-          aria-label={`${task.description} görevini düzenle`}
-          title="Görevi düzenle"
-          onClick={() => onEdit(task)}
-        >
-          <svg
-            aria-hidden="true"
-            width="16"
-            height="16"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <path d="m14 6 4 4M4 20l4.5-1 11-11a2.8 2.8 0 0 0-4-4l-11 11L4 20Z" />
-          </svg>
-        </button>
-        <button
-          type="button"
-          className="loco-task-remove"
-          aria-label={`${task.description} görevini kaldır`}
-          title="Görevi kaldır"
-          onClick={() => onRemove(task)}
-        >
-          <span aria-hidden="true">×</span>
-        </button>
       </div>
       {error && <p className="loco-task-error" role="alert">{error}</p>}
     </li>
   );
 }
 
-export function TaskList({ loco, onChange, onEdit, onRemove }) {
+export function TaskList({ loco, onChange, onEdit }) {
   const tasks = loco.locomotive_tasks;
   if (!tasks?.length) return null;
 
@@ -159,7 +149,6 @@ export function TaskList({ loco, onChange, onEdit, onRemove }) {
             task={task}
             onChange={onChange}
             onEdit={(task) => onEdit(loco, task)}
-            onRemove={onRemove}
           />
         ))}
       </ul>
@@ -183,6 +172,7 @@ export function TaskDialog({ loco, task, onClose, onSaved }) {
   const dialogRef = useModalDialog();
   const descriptionRef = useRef(null);
   const [description, setDescription] = useState(task?.description ?? "");
+  const [removalAction, setRemovalAction] = useState(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const trimmedDescription = description.trim();
@@ -286,6 +276,16 @@ export function TaskDialog({ loco, task, onClose, onSaved }) {
           </button>
         </div>
         {error && <p className="loco-task-error" role="alert">{error}</p>}
+        {task && (
+          <div className="loco-task-dialog-actions">
+            <button type="button" className="loco-task-remove-confirm" disabled={saving} onClick={() => setRemovalAction("remove")}>
+              Kaldır
+            </button>
+            <button type="button" className="loco-task-archive-confirm" disabled={saving} onClick={() => setRemovalAction("archive")}>
+              Tarihçeye Kaydet
+            </button>
+          </div>
+        )}
         <div className="loco-task-dialog-actions">
           <button type="button" onClick={onClose} disabled={saving}>Vazgeç</button>
           <button type="submit" disabled={saving || !canSave}>
@@ -293,16 +293,27 @@ export function TaskDialog({ loco, task, onClose, onSaved }) {
           </button>
         </div>
       </form>
+      {removalAction && (
+        <RemoveTaskDialog
+          task={task}
+          saveToHistory={removalAction === "archive"}
+          onCancel={() => setRemovalAction(null)}
+          onRemoved={async () => {
+            await onSaved();
+            onClose();
+          }}
+        />
+      )}
     </dialog>
   );
 }
 
-export function RemoveTaskDialog({ task, onClose, onRemoved }) {
+function RemoveTaskDialog({ task, saveToHistory, onCancel, onRemoved }) {
   const dialogRef = useModalDialog();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
-  async function removeTask(saveToHistory) {
+  async function removeTask() {
     if (saving) return;
     setSaving(true);
     setError("");
@@ -320,12 +331,11 @@ export function RemoveTaskDialog({ task, onClose, onRemoved }) {
         return;
       }
 
-      await onRemoved();
       if (!data) {
         setError("Görev artık listede yok.");
         return;
       }
-      onClose();
+      await onRemoved();
     } finally {
       setSaving(false);
     }
@@ -339,19 +349,22 @@ export function RemoveTaskDialog({ task, onClose, onRemoved }) {
       aria-describedby="loco-task-remove-description"
       onCancel={(event) => {
         event.preventDefault();
-        if (!saving) onClose();
+        event.stopPropagation();
+        if (!saving) onCancel();
       }}
     >
-      <h2 id="loco-task-remove-title">Görevi kaldır</h2>
+      <h2 id="loco-task-remove-title">{saveToHistory ? "Görevi tarihçeye taşı" : "Görevi kaldır"}</h2>
       <p id="loco-task-remove-description" className="loco-task-remove-description">{task.description}</p>
       {error && <p className="loco-task-error" role="alert">{error}</p>}
       <div className="loco-task-dialog-actions">
-        <button type="button" onClick={onClose} disabled={saving} autoFocus>Vazgeç</button>
-        <button type="button" className="loco-task-remove-confirm" disabled={saving} onClick={() => removeTask(false)}>
-          Kaldır
-        </button>
-        <button type="button" className="loco-task-archive-confirm" disabled={saving} onClick={() => removeTask(true)}>
-          Tarihçeye Kaydet
+        <button type="button" onClick={onCancel} disabled={saving} autoFocus>Vazgeç</button>
+        <button
+          type="button"
+          className={saveToHistory ? "loco-task-archive-confirm" : "loco-task-remove-confirm"}
+          disabled={saving}
+          onClick={removeTask}
+        >
+          {saveToHistory ? "Tarihçeye Kaydet" : "Kaldır"}
         </button>
       </div>
     </dialog>

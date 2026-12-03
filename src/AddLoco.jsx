@@ -57,7 +57,7 @@ export default function AddLoco({ onBack }) {
 
   return (
     <div style={{ 
-      padding: "20px",
+      padding: "max(20px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left))",
       maxWidth: "600px",
       margin: "0 auto",
       minHeight: "100vh"

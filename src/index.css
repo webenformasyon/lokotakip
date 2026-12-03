@@ -84,3 +84,211 @@ button:focus-visible {
   animation: takip-pulse 1.5s ease-in-out infinite;
   font-weight: 700 !important;
 }
+
+.home-screen {
+  --home-tab-bar-height: 64px;
+  --home-tab-bar-space: calc(var(--home-tab-bar-height) + env(safe-area-inset-bottom, 0px));
+}
+
+.home-content {
+  padding: max(15px, env(safe-area-inset-top)) max(15px, env(safe-area-inset-right))
+    calc(var(--home-tab-bar-space) + 84px) max(15px, env(safe-area-inset-left));
+}
+
+.home-tab-bar {
+  position: fixed;
+  z-index: 1000;
+  inset: auto 0 0;
+  padding: 0 max(6px, env(safe-area-inset-right)) env(safe-area-inset-bottom, 0px)
+    max(6px, env(safe-area-inset-left));
+  background: #fff;
+  box-shadow: 0 -2px 14px rgb(15 23 42 / 15%);
+}
+
+.home-tab-items {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  align-items: center;
+  gap: 4px;
+  height: var(--home-tab-bar-height);
+  max-width: 620px;
+  margin-inline: auto;
+}
+
+.home-tab {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 4px;
+  min-height: 48px;
+  padding: 4px 0;
+  color: #475569;
+  background: transparent;
+  font-size: clamp(0.7rem, 2.4vw, 0.82rem);
+  font-weight: 600;
+  line-height: 1.1;
+}
+
+.home-tab-icon {
+  font-size: 1.15rem;
+}
+
+.home-tab[aria-current="page"] {
+  background: #e0ecff;
+  color: #1745a2;
+  font-weight: 700;
+}
+
+.home-tab:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 1px;
+}
+
+.whatsapp-preview-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  color: #1e293b;
+  cursor: pointer;
+}
+
+.loco-card-icon {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  min-width: 28px;
+  min-height: 28px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #1e293b;
+  font-size: 1rem;
+  line-height: 1;
+}
+
+.loco-card-delete {
+  color: #b91c1c;
+  font-size: 1.35rem;
+  font-weight: 700;
+}
+
+.loco-card-footer {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px 8px;
+  border-radius: 0 0 6px 6px;
+  background: #fff;
+  color: #0f766e;
+  font-size: 0.7rem;
+  font-weight: 650;
+  line-height: 1.25;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.loco-card-footer .loco-task-add {
+  margin-inline-end: auto;
+}
+
+.train-action-sheet {
+  box-sizing: border-box;
+  max-height: calc(100dvh - max(12px, env(safe-area-inset-top)));
+  overflow-y: auto;
+  padding: 20px 20px max(20px, env(safe-area-inset-bottom));
+  color: #1e293b;
+}
+
+.train-action-options {
+  display: grid;
+  gap: 8px;
+}
+
+.train-assignment-option {
+  min-height: 42px;
+  padding: 8px 12px;
+  border: 1px solid #cbd5e1;
+  background: #f1f5f9;
+  color: #1e293b;
+}
+
+.train-assignment-option[aria-pressed="true"] {
+  border-color: #0f766e;
+  background: #ccfbf1;
+  color: #115e59;
+  font-weight: 700;
+}
+
+.home-refresh-button {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: transparent;
+  color: inherit;
+}
+
+.home-refresh-button:enabled:hover {
+  border-color: currentColor;
+}
+
+.home-loco-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
+  font-size: 0.75rem;
+}
+
+.home-status-stats {
+  color: #fff;
+  font-size: calc(0.75rem + 2pt);
+  font-weight: 700;
+}
+
+@media (prefers-color-scheme: light) {
+  .home-status-stats:not(:empty) {
+    padding: 2px 6px;
+    border-radius: 4px;
+    background: #334155;
+  }
+}
+
+.home-last-update {
+  margin-inline-start: auto;
+  text-align: right;
+  opacity: 0.8;
+}
+
+.home-archive-heading {
+  margin: 0 auto 0 0;
+  font-size: 1.35rem;
+}
+
+.home-refresh-button:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
+}
+
+.home-refresh-button:disabled {
+  cursor: wait;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .home-refresh-button:disabled .home-refresh-icon {
+    animation: home-refresh-spin 0.85s linear infinite;
+  }
+}
+
+@keyframes home-refresh-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
