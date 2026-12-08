@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "./supabase";
 import { formatShortTimestamp } from "./formatShortTimestamp";
+import { istanbulDateKey } from "./taskReminderDates";
 import { AddTaskButton, TaskDialog, TaskList } from "./LocoTasks";
 import { insertTextAtSelection } from "./textShortcuts";
 
@@ -72,6 +73,7 @@ function DeleteLocoButton({ loco, onOpenAction }) {
 
 export default function Home() {
   const [locos, setLocos] = useState([]);
+  const [reminderToday, setReminderToday] = useState(istanbulDateKey);
   const [taskEditor, setTaskEditor] = useState(null);
   const [taskLoadError, setTaskLoadError] = useState("");
   const locoLoadRequestRef = useRef(0);
@@ -144,6 +146,16 @@ export default function Home() {
     textarea.setSelectionRange(cursorPosition, cursorPosition);
   }, [editingLoco]);
 
+  useEffect(() => {
+    const updateDay = () => setReminderToday(istanbulDateKey());
+    const timer = window.setInterval(updateDay, 30_000);
+    document.addEventListener("visibilitychange", updateDay);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", updateDay);
+    };
+  }, []);
+
   function openTaskEditor(loco, task = null) {
     setTaskEditor({ loco, task });
   }
@@ -157,7 +169,7 @@ export default function Home() {
       .eq("gone", false)
       .order("name", { ascending: true });
 
-    const withTasks = await activeLocos("*, locomotive_tasks(id, description, created_at)")
+    const withTasks = await activeLocos("*, locomotive_tasks(*)")
       .order("created_at", { referencedTable: "locomotive_tasks" })
       .order("id", { referencedTable: "locomotive_tasks" });
     if (requestId !== locoLoadRequestRef.current) return;
@@ -1331,7 +1343,7 @@ export default function Home() {
             return (
               <section className="home-jobs-group" key={loco.id}>
                 <h2 id={headingId}>🚂 {loco.name}</h2>
-                <TaskList loco={loco} onEdit={openTaskEditor} headingId={headingId} />
+                <TaskList loco={loco} today={reminderToday} onEdit={openTaskEditor} headingId={headingId} />
               </section>
             );
           })}
@@ -1882,7 +1894,7 @@ export default function Home() {
 
               {viewMode === 'ozet' && (
                 <div className="loco-task-summary-list">
-                  <TaskList loco={loco} onEdit={openTaskEditor} />
+                  <TaskList loco={loco} today={reminderToday} onEdit={openTaskEditor} />
                 </div>
               )}
             </div>
@@ -1939,7 +1951,7 @@ export default function Home() {
                     + Durum için tıklayın
                   </div>
                 )}
-                <TaskList loco={loco} onEdit={openTaskEditor} />
+                <TaskList loco={loco} today={reminderToday} onEdit={openTaskEditor} />
               </>
             )}
             <LocoCardFooter loco={loco} onAddTask={openTaskEditor} onOpenAction={openLocoAction} />
@@ -3069,7 +3081,7 @@ export default function Home() {
                 </div>
               )}
 
-              <TaskList loco={selectedLocoDetail} onEdit={openTaskEditor} />
+              <TaskList loco={selectedLocoDetail} today={reminderToday} onEdit={openTaskEditor} />
 
               <LocoCardFooter loco={selectedLocoDetail} onAddTask={openTaskEditor} onOpenAction={openLocoAction} />
 

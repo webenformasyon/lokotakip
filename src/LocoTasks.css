@@ -70,6 +70,38 @@
   text-decoration: underline;
 }
 
+.loco-task-reminder {
+  white-space: nowrap;
+}
+
+.loco-task-reminder-clock {
+  display: inline-block;
+  font-size: 1.55em;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.loco-task-reminder[data-state="today"] {
+  font-weight: 700;
+}
+
+.loco-task-reminder[data-state="overdue"] {
+  color: #b91c1c;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .loco-task-reminder[data-state="today"] {
+    display: inline-block;
+    animation: loco-reminder-pulse 1.25s ease-in-out infinite;
+  }
+}
+
+@keyframes loco-reminder-pulse {
+  50% {
+    opacity: 0.2;
+  }
+}
+
 .loco-task-error {
   margin: 6px 0;
   color: #b91c1c;
@@ -198,6 +230,26 @@
   border: 1px solid #5c0015;
   background-color: #800020;
   color: #fff;
+}
+
+.loco-task-shortcut[data-kind="date"] {
+  border-color: #93c5fd;
+  background-color: #dbeafe;
+  color: #1e40af;
+}
+
+.loco-task-date-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.8rem;
+}
+
+.loco-task-date-field input {
+  padding: 4px 8px;
+  border: 1px solid #94a3b8;
+  border-radius: 4px;
+  font: inherit;
 }
 
 .loco-task-tracking-label {

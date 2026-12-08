@@ -1,12 +1,17 @@
 import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { supabase } from "./supabase";
 import { formatShortTimestamp } from "./formatShortTimestamp";
+import { formatReminderDate, istanbulDateKey, resolveReminderDate, taskReminderPattern } from "./taskReminderDates";
 import { insertTextAtSelection, maintenanceCursorOffset, maintenanceLabel, maintenanceTemplate } from "./textShortcuts";
 import "./LocoTasks.css";
 
 const overdueMaintenanceLabel = "Bakım Geçmiş";
 const doNotStartLabel = "Marş Yapma";
 const trackingLabel = "Takip:";
+const taskDateLabel = "Hatırlatma:";
+const taskDatePrefix = `(${taskDateLabel} `;
+const taskDescriptionLimit = 350;
 const trackingPattern = /^tak[iİ]p:$/i;
 const overdueMaintenanceTemplate = `${overdueMaintenanceLabel} (KB km)`;
 const overdueMaintenanceCursorOffset = `${overdueMaintenanceLabel} (KB`.length;
@@ -50,6 +55,30 @@ function renderTaskDescription(description) {
   });
 }
 
+function TaskDescription({ task, today }) {
+  const referenceDay = task.created_at ? istanbulDateKey(new Date(task.created_at)) : today;
+  const parts = task.description.split(taskReminderPattern);
+
+  return parts.map((part, index) => {
+    if (index % 3 === 0) return <span key={index}>{renderTaskDescription(part)}</span>;
+    if (index % 3 === 2) return null;
+
+    const date = resolveReminderDate(parts[index + 1], task.reminder_dates, referenceDay);
+    if (!date) return part;
+    const state = date < today ? "overdue" : date === today ? "today" : "upcoming";
+    const title = state === "overdue" ? "Hatırlatma tarihi geçti" : state === "today" ? "Hatırlatma bugün" : "Hatırlatma ileri bir tarihte";
+
+    return (
+      <span className="loco-task-reminder" data-state={state} title={title} key={index}>
+        {part}
+        {state === "upcoming" && (
+          <> <span className="loco-task-reminder-clock" role="img" aria-label={title}>◷</span></>
+        )}
+      </span>
+    );
+  });
+}
+
 export function AddTaskButton({ loco, onOpen }) {
   return (
     <button
@@ -80,7 +109,7 @@ export function AddTaskButton({ loco, onOpen }) {
   );
 }
 
-export function TaskList({ loco, onEdit, headingId }) {
+export function TaskList({ loco, onEdit, headingId, today }) {
   const tasks = loco.locomotive_tasks;
   if (!tasks?.length) return null;
 
@@ -100,7 +129,7 @@ export function TaskList({ loco, onEdit, headingId }) {
               title="Görevi düzenle"
               onClick={() => onEdit(loco, task)}
             >
-              {renderTaskDescription(task.description)}
+              <TaskDescription task={task} today={today} />
             </button>
           </li>
         ))}
@@ -124,28 +153,90 @@ function useModalDialog() {
 export function TaskDialog({ loco, task, onClose, onSaved }) {
   const dialogRef = useModalDialog();
   const descriptionRef = useRef(null);
+  const dateInputRef = useRef(null);
   const [description, setDescription] = useState(task?.description ?? "");
+  const [dateInsertionPoint, setDateInsertionPoint] = useState(null);
+  const [reminderDates, setReminderDates] = useState(task?.reminder_dates ?? []);
   const [removalAction, setRemovalAction] = useState(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const trimmedDescription = description.trim();
-  const canSave = trimmedDescription && trimmedDescription !== task?.description;
+  const savedReminderDates = reminderDates.filter((date) => {
+    const label = formatReminderDate(date);
+    return [...trimmedDescription.matchAll(taskReminderPattern)].some(([, , text]) => text === label);
+  });
+  const hasReminderColumn = task && Object.hasOwn(task, "reminder_dates");
+  const remindersChanged = hasReminderColumn && savedReminderDates.join() !== task.reminder_dates.join();
+  const canSave = trimmedDescription && (trimmedDescription !== task?.description || remindersChanged);
+
+  function focusDescription(cursor) {
+    requestAnimationFrame(() => {
+      const textarea = descriptionRef.current;
+      textarea?.focus();
+      textarea?.setSelectionRange(cursor, cursor);
+    });
+  }
 
   function insertTaskShortcut(template, cursorOffset) {
     const textarea = descriptionRef.current;
     const { value, cursor } = insertTextAtSelection(
       description, textarea, template, cursorOffset
     );
-    if (value.length > 350) {
+    if (value.length > taskDescriptionLimit) {
       setError("Görev en fazla 350 karakter olabilir.");
       return;
     }
     setDescription(value);
+    setDateInsertionPoint(null);
     setError("");
-    requestAnimationFrame(() => {
-      textarea.focus();
+    focusDescription(cursor);
+  }
+
+  function openTaskDatePicker() {
+    if (dateInsertionPoint === null) {
+      const textarea = descriptionRef.current;
+      const { value, cursor } = insertTextAtSelection(
+        description, textarea, `${taskDatePrefix})`, taskDatePrefix.length
+      );
+      if (value.length > taskDescriptionLimit) {
+        setError("Tarih eklemek için görev metnini kısaltın.");
+        return;
+      }
+
+      // Mount the date field within the click event so the browser can open its picker.
+      flushSync(() => {
+        setDescription(value);
+        setDateInsertionPoint(cursor);
+        setError("");
+      });
       textarea.setSelectionRange(cursor, cursor);
-    });
+    }
+
+    const dateInput = dateInputRef.current;
+    dateInput.focus();
+    try {
+      dateInput.showPicker?.();
+    } catch {
+      // The visible date field remains available for browsers that block showPicker().
+    }
+  }
+
+  function insertSelectedDate(event) {
+    if (!event.target.value || dateInsertionPoint === null) return;
+
+    const dateKey = event.target.value;
+    const date = formatReminderDate(dateKey);
+    const value = description.slice(0, dateInsertionPoint) + date + description.slice(dateInsertionPoint);
+    if (value.length > taskDescriptionLimit) {
+      setError("Tarih eklemek için görev metnini kısaltın.");
+      return;
+    }
+
+    setDescription(value);
+    setReminderDates((dates) => [...new Set([...dates, dateKey])]);
+    setDateInsertionPoint(null);
+    setError("");
+    focusDescription(dateInsertionPoint + date.length + 1);
   }
 
   async function saveTask(event) {
@@ -156,8 +247,10 @@ export function TaskDialog({ loco, task, onClose, onSaved }) {
     setError("");
     try {
       const tasks = supabase.from("locomotive_tasks");
+      const update = { description: trimmedDescription };
+      if (remindersChanged) update.reminder_dates = savedReminderDates;
       const { data, error } = await (task
-        ? tasks.update({ description: trimmedDescription })
+        ? tasks.update(update)
           .eq("id", task.id)
           .eq("locomotive_id", loco.id)
           .eq("description", task.description)
@@ -226,9 +319,10 @@ export function TaskDialog({ loco, task, onClose, onSaved }) {
           value={description}
           onChange={(event) => {
             setDescription(event.target.value);
+            setDateInsertionPoint(null);
             setError("");
           }}
-          maxLength={350}
+          maxLength={taskDescriptionLimit}
           rows={4}
           required
           disabled={saving}
@@ -274,7 +368,26 @@ export function TaskDialog({ loco, task, onClose, onSaved }) {
           >
             {trackingLabel}
           </button>
+          {task && (
+            <button
+              type="button"
+              className="loco-task-shortcut"
+              data-kind="date"
+              aria-expanded={dateInsertionPoint !== null}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={openTaskDatePicker}
+              disabled={saving}
+            >
+              {taskDateLabel}
+            </button>
+          )}
         </div>
+        {dateInsertionPoint !== null && (
+          <label className="loco-task-date-field">
+            Tarih seç
+            <input type="date" ref={dateInputRef} onChange={insertSelectedDate} disabled={saving} />
+          </label>
+        )}
         {error && <p className="loco-task-error" role="alert">{error}</p>}
         <div className="loco-task-dialog-actions">
           {task && (
