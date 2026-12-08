@@ -54,13 +54,6 @@
   margin-top: 5px;
 }
 
-.loco-task-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 8px;
-}
-
 .loco-task-description {
   min-width: 0;
   max-width: 100%;
@@ -75,24 +68,6 @@
 
 .loco-task-description:hover {
   text-decoration: underline;
-}
-
-.loco-task-status {
-  padding: 2px 7px;
-  border-radius: 6px;
-  background: #e2e8f0;
-  color: #334155;
-  font-size: 0.75rem;
-}
-
-.loco-task-status[data-status="in_progress"] {
-  background: #fef3c7;
-  color: #92400e;
-}
-
-.loco-task-status[data-status="done"] {
-  background: #dcfce7;
-  color: #166534;
 }
 
 .loco-task-error {
@@ -117,20 +92,61 @@
   background: rgb(15 23 42 / 55%);
 }
 
+.loco-task-editor {
+  width: min(550px, calc(100% - 40px));
+  max-height: 90dvh;
+  padding: 25px;
+}
+
 .loco-task-dialog h2 {
   margin: 0 0 12px;
   font-size: 1.1rem;
 }
 
-.loco-task-dialog textarea {
+.loco-task-editor-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.loco-task-editor-title h2 {
+  margin: 0;
+}
+
+.loco-task-editor-created-at {
+  margin: 0 0 8px;
+  color: #475569;
+  font-size: 0.75rem;
+}
+
+.loco-task-editor-header-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 8px;
+}
+
+.loco-task-editor-header-actions button {
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 6px;
+  background: #1976d2;
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.loco-task-editor textarea {
   display: block;
   box-sizing: border-box;
   width: 100%;
-  margin-top: 4px;
-  padding: 8px;
-  border: 1px solid #94a3b8;
-  border-radius: 6px;
-  font: inherit;
+  margin: 4px 0 15px;
+  padding: 15px;
+  border: 2px solid #ccc;
+  border-radius: 8px;
+  font-size: 0.8rem;
+  line-height: 1.5;
   resize: vertical;
 }
 
@@ -142,34 +158,53 @@
   margin-top: 12px;
 }
 
-.loco-task-maintenance-shortcut {
+.loco-task-shortcut {
   border: 1px solid #e65100;
   background-color: #ff9800;
   color: #241500;
   font-weight: 600;
-}
-
-.loco-task-maintenance-shortcut {
   padding: 6px 12px;
   border-radius: 4px;
-  font-size: 0.75rem;
+  font-size: 0.7rem;
+  white-space: nowrap;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 20%);
 }
 
-.loco-task-maintenance-shortcuts {
+.loco-task-shortcuts {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-top: 8px;
+  margin-bottom: 20px;
 }
 
 .loco-task-maintenance-label {
   color: #000;
 }
 
-.loco-task-maintenance-shortcut[data-overdue="true"] {
+.loco-task-shortcut[data-overdue="true"] {
   border-color: #991b1b;
   background-color: #b91c1c;
   color: #fff;
+}
+
+.loco-task-shortcut[data-kind="do-not-start"] {
+  border-color: #334155;
+  background-color: #1e293b;
+  color: #fff;
+}
+
+.loco-task-shortcut[data-kind="tracking"],
+.loco-task-tracking-label {
+  border: 1px solid #5c0015;
+  background-color: #800020;
+  color: #fff;
+}
+
+.loco-task-tracking-label {
+  display: inline-block;
+  padding: 1px 5px;
+  border-radius: 3px;
+  font-size: 0.8em;
 }
 
 .loco-task-maintenance-value {
@@ -218,8 +253,13 @@
   color: #fff;
 }
 
+.loco-task-editor-delete {
+  margin-inline-end: auto;
+}
+
 .loco-task-dialog-actions button:disabled,
-.loco-task-status:disabled {
+.loco-task-editor-header-actions button:disabled,
+.loco-task-editor-title button:disabled {
   opacity: 0.65;
   cursor: default;
 }

@@ -81,8 +81,13 @@ button:focus-visible {
 }
 
 .takip-animation {
-  animation: takip-pulse 1.5s ease-in-out infinite;
-  font-weight: 700 !important;
+  font-weight: 700;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .takip-animation {
+    animation: takip-pulse 1.5s ease-in-out infinite;
+  }
 }
 
 .home-screen {
@@ -172,6 +177,24 @@ button:focus-visible {
   color: #b91c1c;
   font-size: 1.35rem;
   font-weight: 700;
+}
+
+.loco-notes-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 20px;
+}
+
+.loco-notes-header h3 {
+  margin: 0;
+  color: #000;
+  font-size: 1rem;
+}
+
+.loco-dialog-close {
+  font-size: 1.4rem;
 }
 
 .loco-card-footer {

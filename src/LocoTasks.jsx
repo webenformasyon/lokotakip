@@ -1,15 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "./supabase";
+import { formatShortTimestamp } from "./formatShortTimestamp";
 import { insertTextAtSelection, maintenanceCursorOffset, maintenanceLabel, maintenanceTemplate } from "./textShortcuts";
 import "./LocoTasks.css";
 
-const taskStatuses = [
-  { value: "pending", label: "Beklemede" },
-  { value: "in_progress", label: "Yapılıyor" },
-  { value: "done", label: "Bitti" },
-];
-
 const overdueMaintenanceLabel = "Bakım Geçmiş";
+const doNotStartLabel = "Marş Yapma";
+const trackingLabel = "Takip:";
+const trackingPattern = /^tak[iİ]p:$/i;
 const overdueMaintenanceTemplate = `${overdueMaintenanceLabel} (KB km)`;
 const overdueMaintenanceCursorOffset = `${overdueMaintenanceLabel} (KB`.length;
 const overdueMaintenancePattern = /geçm[ıiİ]ş/i;
@@ -18,18 +16,21 @@ const maintenanceTypePattern = /^KB\s*[123]$/i;
 const maintenanceValuePattern = /(\bKB\s*[123]\b|[+−-]?\d+(?:[., \u00a0]\d+)*\s*km\b)/gi;
 
 function renderTaskDescription(description) {
-  const parts = description.split(/(bak[ıiİ]m (?:yaklaş[ıiİ]yor|geçm[ıiİ]ş))/gi);
+  const parts = description.split(/(bak[ıiİ]m (?:yaklaş[ıiİ]yor|geçm[ıiİ]ş)|tak[iİ]p:)/gi);
 
   return parts.map((part, index) => {
     if (index % 2) {
+      const className = trackingPattern.test(part)
+        ? "loco-task-tracking-label takip-animation"
+        : "loco-task-maintenance-label";
       return (
-        <span className="loco-task-maintenance-label" key={index}>
+        <span className={className} key={index}>
           {part}
         </span>
       );
     }
 
-    const details = index > 0 && part.match(maintenanceDetailsPattern);
+    const details = index > 0 && !trackingPattern.test(parts[index - 1]) && part.match(maintenanceDetailsPattern);
     if (!details) return part;
 
     const [, opening, values, closing] = details;
@@ -79,63 +80,7 @@ export function AddTaskButton({ loco, onOpen }) {
   );
 }
 
-function TaskRow({ task, onChange, onEdit }) {
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
-  const index = taskStatuses.findIndex(({ value }) => value === task.status);
-  const next = taskStatuses[(index + 1) % taskStatuses.length];
-
-  async function changeStatus() {
-    setSaving(true);
-    setError("");
-    try {
-      const { data, error } = await supabase
-        .from("locomotive_tasks")
-        .update({ status: next.value })
-        .eq("id", task.id)
-        .eq("status", task.status)
-        .select("id")
-        .maybeSingle();
-
-      if (error) {
-        setError("Görev durumu kaydedilemedi.");
-        return;
-      }
-      await onChange();
-      if (!data) setError("Görev değişmiş. Durumu kontrol edip tekrar deneyin.");
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  return (
-    <li>
-      <div className="loco-task-row">
-        <button
-          type="button"
-          className="loco-task-description"
-          title="Görevi düzenle"
-          onClick={() => onEdit(task)}
-        >
-          {renderTaskDescription(task.description)}
-        </button>
-        <button
-          type="button"
-          className="loco-task-status"
-          data-status={task.status}
-          aria-label={`${task.description}, ${taskStatuses[index].label}. ${next.label} olarak işaretle`}
-          disabled={saving}
-          onClick={changeStatus}
-        >
-          {taskStatuses[index].label}
-        </button>
-      </div>
-      {error && <p className="loco-task-error" role="alert">{error}</p>}
-    </li>
-  );
-}
-
-export function TaskList({ loco, onChange, onEdit }) {
+export function TaskList({ loco, onEdit }) {
   const tasks = loco.locomotive_tasks;
   if (!tasks?.length) return null;
 
@@ -144,12 +89,16 @@ export function TaskList({ loco, onChange, onEdit }) {
       <p className="loco-task-heading">Yapılacaklar/Notlar:</p>
       <ul className="loco-task-list" aria-label="Yapılacaklar/Notlar">
         {tasks.map((task) => (
-          <TaskRow
-            key={task.id}
-            task={task}
-            onChange={onChange}
-            onEdit={(task) => onEdit(loco, task)}
-          />
+          <li key={task.id}>
+            <button
+              type="button"
+              className="loco-task-description"
+              title="Görevi düzenle"
+              onClick={() => onEdit(loco, task)}
+            >
+              {renderTaskDescription(task.description)}
+            </button>
+          </li>
         ))}
       </ul>
     </div>
@@ -178,7 +127,7 @@ export function TaskDialog({ loco, task, onClose, onSaved }) {
   const trimmedDescription = description.trim();
   const canSave = trimmedDescription && trimmedDescription !== task?.description;
 
-  function insertMaintenanceTask(template, cursorOffset) {
+  function insertTaskShortcut(template, cursorOffset) {
     const textarea = descriptionRef.current;
     const { value, cursor } = insertTextAtSelection(
       description, textarea, template, cursorOffset
@@ -229,7 +178,7 @@ export function TaskDialog({ loco, task, onClose, onSaved }) {
 
   return (
     <dialog
-      className="loco-task-dialog"
+      className="loco-task-dialog loco-task-editor"
       ref={dialogRef}
       aria-labelledby="loco-task-dialog-title"
       onCancel={(event) => {
@@ -238,7 +187,34 @@ export function TaskDialog({ loco, task, onClose, onSaved }) {
       }}
     >
       <form onSubmit={saveTask}>
-        <h2 id="loco-task-dialog-title">{loco.name} · {task ? "Görevi düzenle" : "Görev ekle"}</h2>
+        <div className="loco-task-editor-title">
+          <h2 id="loco-task-dialog-title">{loco.name} · {task ? "Görevi düzenle" : "Görev ekle"}</h2>
+          {task && (
+            <button
+              type="button"
+              className="loco-card-icon loco-dialog-close"
+              aria-label="Görevi kaydetmeden kapat"
+              title="Vazgeç"
+              disabled={saving}
+              onClick={onClose}
+            >
+              <span aria-hidden="true">×</span>
+            </button>
+          )}
+        </div>
+        {task?.created_at && (
+          <p className="loco-task-editor-created-at">
+            Eklenme tarihi:{" "}
+            <time dateTime={task.created_at}>{formatShortTimestamp(task.created_at)}</time>
+          </p>
+        )}
+        {task && (
+          <div className="loco-task-editor-header-actions">
+            <button type="button" disabled={saving} onClick={() => setRemovalAction("archive")}>
+              Tarihçeye Kaydet
+            </button>
+          </div>
+        )}
         <label htmlFor="loco-task-description">Görev</label>
         <textarea
           id="loco-task-description"
@@ -249,44 +225,64 @@ export function TaskDialog({ loco, task, onClose, onSaved }) {
             setError("");
           }}
           maxLength={350}
-          rows={3}
+          rows={4}
           required
           disabled={saving}
           autoFocus
         />
-        <div className="loco-task-maintenance-shortcuts">
+        <div className="loco-task-shortcuts">
           <button
             type="button"
-            className="loco-task-maintenance-shortcut"
+            className="loco-task-shortcut"
             onMouseDown={(event) => event.preventDefault()}
-            onClick={() => insertMaintenanceTask(maintenanceTemplate, maintenanceCursorOffset)}
+            onClick={() => insertTaskShortcut(maintenanceTemplate, maintenanceCursorOffset)}
             disabled={saving}
           >
             {maintenanceLabel}
           </button>
           <button
             type="button"
-            className="loco-task-maintenance-shortcut"
+            className="loco-task-shortcut"
             data-overdue="true"
             onMouseDown={(event) => event.preventDefault()}
-            onClick={() => insertMaintenanceTask(overdueMaintenanceTemplate, overdueMaintenanceCursorOffset)}
+            onClick={() => insertTaskShortcut(overdueMaintenanceTemplate, overdueMaintenanceCursorOffset)}
             disabled={saving}
           >
             {overdueMaintenanceLabel}
           </button>
+          <button
+            type="button"
+            className="loco-task-shortcut"
+            data-kind="do-not-start"
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => insertTaskShortcut(doNotStartLabel)}
+            disabled={saving}
+          >
+            {doNotStartLabel}
+          </button>
+          <button
+            type="button"
+            className="loco-task-shortcut"
+            data-kind="tracking"
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => insertTaskShortcut(trackingLabel)}
+            disabled={saving}
+          >
+            {trackingLabel}
+          </button>
         </div>
         {error && <p className="loco-task-error" role="alert">{error}</p>}
-        {task && (
-          <div className="loco-task-dialog-actions">
-            <button type="button" className="loco-task-remove-confirm" disabled={saving} onClick={() => setRemovalAction("remove")}>
-              Kaldır
-            </button>
-            <button type="button" className="loco-task-archive-confirm" disabled={saving} onClick={() => setRemovalAction("archive")}>
-              Tarihçeye Kaydet
-            </button>
-          </div>
-        )}
         <div className="loco-task-dialog-actions">
+          {task && (
+            <button
+              type="button"
+              className="loco-task-remove-confirm loco-task-editor-delete"
+              disabled={saving}
+              onClick={() => setRemovalAction("remove")}
+            >
+              Görevi Sil
+            </button>
+          )}
           <button type="button" onClick={onClose} disabled={saving}>Vazgeç</button>
           <button type="submit" disabled={saving || !canSave}>
             {saving ? "Kaydediliyor…" : task ? "Kaydet" : "Ekle"}
@@ -353,7 +349,7 @@ function RemoveTaskDialog({ task, saveToHistory, onCancel, onRemoved }) {
         if (!saving) onCancel();
       }}
     >
-      <h2 id="loco-task-remove-title">{saveToHistory ? "Görevi tarihçeye taşı" : "Görevi kaldır"}</h2>
+      <h2 id="loco-task-remove-title">{saveToHistory ? "Görevi tarihçeye taşı" : "Görevi sil"}</h2>
       <p id="loco-task-remove-description" className="loco-task-remove-description">{task.description}</p>
       {error && <p className="loco-task-error" role="alert">{error}</p>}
       <div className="loco-task-dialog-actions">
@@ -364,7 +360,7 @@ function RemoveTaskDialog({ task, saveToHistory, onCancel, onRemoved }) {
           disabled={saving}
           onClick={removeTask}
         >
-          {saveToHistory ? "Tarihçeye Kaydet" : "Kaldır"}
+          {saveToHistory ? "Tarihçeye Kaydet" : "Sil"}
         </button>
       </div>
     </dialog>

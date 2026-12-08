@@ -1,8 +1,9 @@
 // src/Home.jsx
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "./supabase";
+import { formatShortTimestamp } from "./formatShortTimestamp";
 import { AddTaskButton, TaskDialog, TaskList } from "./LocoTasks";
-import { insertTextAtSelection, maintenanceCursorOffset, maintenanceLabel, maintenanceTemplate } from "./textShortcuts";
+import { insertTextAtSelection } from "./textShortcuts";
 
 const homeTabs = [
   { id: "liste", label: "Liste", icon: "📋" },
@@ -18,6 +19,7 @@ const trainAssignments = [
   "Samsun-Zile çalışır",
   "Samsun-Sivas çalışır",
   "Ladik Destek yapar",
+  "Manevrada çalışır.",
   "Sivas'a tren gider",
 ];
 
@@ -154,7 +156,7 @@ export default function Home() {
       .eq("gone", false)
       .order("name", { ascending: true });
 
-    const withTasks = await activeLocos("*, locomotive_tasks(id, description, status, created_at)")
+    const withTasks = await activeLocos("*, locomotive_tasks(id, description, created_at)")
       .order("created_at", { referencedTable: "locomotive_tasks" })
       .order("id", { referencedTable: "locomotive_tasks" });
     if (requestId !== locoLoadRequestRef.current) return;
@@ -555,20 +557,16 @@ export default function Home() {
     if (!text) return text;
     
     const specialTexts = [
-      { text: "İMDAT", bgColor: "#00897B", color: "white", borderColor: "#00695C", isTakip: false },
-      { text: "Soğuk Sevk", bgColor: "#2196F3", color: "white", borderColor: "#1565C0", isTakip: false },
-      { text: maintenanceLabel, bgColor: "#FF9800", color: "white", borderColor: "#E65100", isTakip: false },
-      { text: "Malzeme Bekler", bgColor: "#9C27B0", color: "white", borderColor: "#6A1B9A", isTakip: false },
-      { text: "Takip:", bgColor: "#800020", color: "white", borderColor: "#5C0015", isTakip: true },
-      { text: "Marş Yapma", bgColor: "#000000", color: "white", borderColor: "#333333", isTakip: false }
+      { text: "İMDAT", bgColor: "#00897B", color: "white", borderColor: "#00695C" },
+      { text: "Soğuk Sevk", bgColor: "#2196F3", color: "white", borderColor: "#1565C0" },
+      { text: "Malzeme Bekler", bgColor: "#9C27B0", color: "white", borderColor: "#6A1B9A" },
     ];
 
     let formattedText = text;
-    specialTexts.forEach(({ text: specialText, bgColor, color, borderColor, isTakip }) => {
+    specialTexts.forEach(({ text: specialText, bgColor, color, borderColor }) => {
       const regex = new RegExp(`(${specialText.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi');
       formattedText = formattedText.replace(regex, (match) => {
-        const animationClass = isTakip ? 'takip-animation' : '';
-        return `<span class="${animationClass}" style="display: inline-block; padding: 2px 6px; border-radius: 3px; background-color: ${bgColor}; color: ${color}; border: 1px solid ${borderColor}; font-size: 0.75em; font-weight: 600; margin: 0 2px;">${match}</span>`;
+        return `<span style="display: inline-block; padding: 2px 6px; border-radius: 3px; background-color: ${bgColor}; color: ${color}; border: 1px solid ${borderColor}; font-size: 0.75em; font-weight: 600; margin: 0 2px;">${match}</span>`;
       });
     });
 
@@ -741,16 +739,6 @@ export default function Home() {
     const minutes = String(date.getMinutes()).padStart(2, "0");
 
     return `${dayName} ${day}.${month}.${year} ${hours}:${minutes}`;
-  }
-
-  function formatLastLocoUpdate(timestamp) {
-    const date = new Date(timestamp);
-    const months = ["Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara"];
-    const days = ["Paz", "P.tesi", "Sal", "Çar", "Per", "Cum", "Cmt"];
-    const hours = String(date.getHours()).padStart(2, "0");
-    const minutes = String(date.getMinutes()).padStart(2, "0");
-
-    return `${date.getDate()} ${months[date.getMonth()]} ${days[date.getDay()]} ${hours}:${minutes}`;
   }
 
   async function saveNotes() {
@@ -1005,7 +993,7 @@ export default function Home() {
         {!showOldRecords && !showTrainLog && (
           <span className="home-last-update">
             Son Değiştirme: {lastLocoUpdateAt
-              ? <time dateTime={lastLocoUpdateAt}>{formatLastLocoUpdate(lastLocoUpdateAt)}</time>
+              ? <time dateTime={lastLocoUpdateAt}>{formatShortTimestamp(lastLocoUpdateAt)}</time>
               : "Güncelleme yok"}
           </span>
         )}
@@ -1875,7 +1863,7 @@ export default function Home() {
 
               {viewMode === 'ozet' && (
                 <div className="loco-task-summary-list">
-                  <TaskList loco={loco} onChange={loadLocos} onEdit={openTaskEditor} />
+                  <TaskList loco={loco} onEdit={openTaskEditor} />
                 </div>
               )}
             </div>
@@ -1932,7 +1920,7 @@ export default function Home() {
                     + Durum için tıklayın
                   </div>
                 )}
-                <TaskList loco={loco} onChange={loadLocos} onEdit={openTaskEditor} />
+                <TaskList loco={loco} onEdit={openTaskEditor} />
               </>
             )}
             <LocoCardFooter loco={loco} onAddTask={openTaskEditor} onOpenAction={openLocoAction} />
@@ -1975,14 +1963,18 @@ export default function Home() {
               boxShadow: "0 8px 32px rgba(0,0,0,0.3)"
             }}
           >
-            <h3 style={{ 
-              marginTop: 0,
-              marginBottom: "20px",
-              fontSize: "1.0rem",
-              color: "#000"
-            }}>
-              Notları Düzenle
-            </h3>
+            <div className="loco-notes-header">
+              <h3>Notları Düzenle</h3>
+              <button
+                type="button"
+                className="loco-card-icon loco-dialog-close"
+                aria-label="Notları kaydetmeden kapat"
+                title="Vazgeç"
+                onClick={closeNotesPopup}
+              >
+                <span aria-hidden="true">×</span>
+              </button>
+            </div>
             
             <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: "8px" }}>
               <button
@@ -2088,25 +2080,6 @@ export default function Home() {
               
               <button
                 onMouseDown={(e) => e.preventDefault()}
-                onClick={() => insertNoteText(maintenanceTemplate, maintenanceCursorOffset)}
-                style={{
-                  padding: "6px 12px",
-                  borderRadius: "4px",
-                  backgroundColor: "#FF9800",
-                  color: "white",
-                  fontSize: "0.7rem",
-                  fontWeight: "600",
-                  cursor: "pointer",
-                  border: "1px solid #E65100",
-                  boxShadow: "0 1px 3px rgba(0,0,0,0.2)",
-                  whiteSpace: "nowrap"
-                }}
-              >
-                {maintenanceLabel}
-              </button>
-              
-              <button
-                onMouseDown={(e) => e.preventDefault()}
                 onClick={() => insertNoteText("Malzeme Bekler")}
                 style={{
                   padding: "6px 12px",
@@ -2124,43 +2097,7 @@ export default function Home() {
                 Malzeme Bekler
               </button>
               
-              <button
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => insertNoteText("Takip:")}
-                style={{
-                  padding: "6px 12px",
-                  borderRadius: "4px",
-                  backgroundColor: "#800020",
-                  color: "white",
-                  fontSize: "0.7rem",
-                  fontWeight: "600",
-                  cursor: "pointer",
-                  border: "1px solid #5C0015",
-                  boxShadow: "0 1px 3px rgba(0,0,0,0.2)",
-                  whiteSpace: "nowrap"
-                }}
-              >
-                Takip:
-              </button>
               
-              <button
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => insertNoteText("Marş Yapma")}
-                style={{
-                  padding: "6px 12px",
-                  borderRadius: "4px",
-                  backgroundColor: "#000000",
-                  color: "white",
-                  fontSize: "0.7rem",
-                  fontWeight: "600",
-                  cursor: "pointer",
-                  border: "1px solid #333333",
-                  boxShadow: "0 1px 3px rgba(0,0,0,0.2)",
-                  whiteSpace: "nowrap"
-                }}
-              >
-                Marş Yapma
-              </button>
             </div>
             
             <div style={{ display: "flex", gap: "10px" }}>
@@ -2193,7 +2130,7 @@ export default function Home() {
                   cursor: "pointer"
                 }}
               >
-                ✖️
+                <span aria-hidden="true">✖️</span> Vazgeç
               </button>
             </div>
             {historySaveError && (
@@ -3114,7 +3051,7 @@ export default function Home() {
                 </div>
               )}
 
-              <TaskList loco={selectedLocoDetail} onChange={loadLocos} onEdit={openTaskEditor} />
+              <TaskList loco={selectedLocoDetail} onEdit={openTaskEditor} />
 
               <LocoCardFooter loco={selectedLocoDetail} onAddTask={openTaskEditor} onOpenAction={openLocoAction} />
 
