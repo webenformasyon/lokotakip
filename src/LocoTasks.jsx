@@ -80,14 +80,18 @@ export function AddTaskButton({ loco, onOpen }) {
   );
 }
 
-export function TaskList({ loco, onEdit }) {
+export function TaskList({ loco, onEdit, headingId }) {
   const tasks = loco.locomotive_tasks;
   if (!tasks?.length) return null;
 
   return (
     <div className="loco-task-section">
-      <p className="loco-task-heading">Yapılacaklar/Notlar:</p>
-      <ul className="loco-task-list" aria-label="Yapılacaklar/Notlar">
+      {!headingId && <p className="loco-task-heading">Yapılacaklar/Notlar:</p>}
+      <ul
+        className="loco-task-list"
+        aria-labelledby={headingId}
+        aria-label={headingId ? undefined : "Yapılacaklar/Notlar"}
+      >
         {tasks.map((task) => (
           <li key={task.id}>
             <button

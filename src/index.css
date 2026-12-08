@@ -112,7 +112,7 @@ button:focus-visible {
 
 .home-tab-items {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   align-items: center;
   gap: 4px;
   height: var(--home-tab-bar-height);
@@ -136,6 +136,25 @@ button:focus-visible {
 
 .home-tab-icon {
   font-size: 1.15rem;
+}
+
+.home-jobs-list {
+  display: grid;
+  gap: 8px;
+}
+
+.home-jobs-group {
+  overflow: hidden;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.home-jobs-group h2 {
+  margin: 0;
+  padding: 8px 12px 0;
+  color: #1e293b;
+  font-size: 0.95rem;
 }
 
 .home-tab[aria-current="page"] {

@@ -9,6 +9,7 @@ const homeTabs = [
   { id: "liste", label: "Liste", icon: "📋" },
   { id: "kompakt", label: "Kompakt", icon: "🔢" },
   { id: "ozet", label: "Özet", icon: "📊" },
+  { id: "isler", label: "İşler", icon: "☑️" },
   { id: "tarihce", label: "Tarihçe", icon: "📜" },
   { id: "log", label: "LOG", icon: "🚂" },
 ];
@@ -950,6 +951,9 @@ export default function Home() {
     : oldNotes;
 
   const activeTab = showOldRecords ? "tarihce" : showTrainLog ? "log" : viewMode;
+  const locosWithTasks = activeTab === "isler"
+    ? locos.filter((loco) => loco.locomotive_tasks?.length)
+    : [];
 
   function selectHomeTab(tab) {
     if (tab === activeTab) return;
@@ -1318,6 +1322,21 @@ export default function Home() {
 
       {!showOldRecords && !showTrainLog && taskLoadError && (
         <p className="loco-task-error" role="alert">{taskLoadError}</p>
+      )}
+
+      {activeTab === "isler" && (
+        <div className="home-jobs-list">
+          {locosWithTasks.map((loco) => {
+            const headingId = `jobs-loco-${loco.id}`;
+            return (
+              <section className="home-jobs-group" key={loco.id}>
+                <h2 id={headingId}>🚂 {loco.name}</h2>
+                <TaskList loco={loco} onEdit={openTaskEditor} headingId={headingId} />
+              </section>
+            );
+          })}
+          {!locosWithTasks.length && !taskLoadError && <p>Listelenecek görev yok.</p>}
+        </div>
       )}
 
       {!showOldRecords && !showTrainLog && viewMode === 'kompakt' ? (
@@ -2319,8 +2338,7 @@ export default function Home() {
         </div>
       )}
 
-      {/* WhatsApp Paylaş Butonu - Kompakt görünümde gizle */}
-      {viewMode !== 'kompakt' && !showOldRecords && !showTrainLog && (
+      {(activeTab === "liste" || activeTab === "ozet") && (
         <button
           onClick={openWhatsAppPreview}
           style={{
