@@ -1,15 +1,61 @@
 // src/App.jsx
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Home from "./Home";
 import AddLoco from "./AddLoco";
+import Login from "./Login";
+import { supabase } from "./supabase";
 
 export default function App() {
+  const [session, setSession] = useState(undefined);
+
+  useEffect(() => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, nextSession) => {
+      if (event === "INITIAL_SESSION") {
+        setSession((current) => current === undefined ? nextSession : current);
+      } else {
+        setSession(nextSession);
+      }
+    });
+
+    return () => subscription.unsubscribe();
+  }, []);
+
+  if (session === undefined) {
+    return <main className="login-screen" role="status">Oturum kontrol ediliyor…</main>;
+  }
+  if (!session) return <Login />;
+
+  return <AuthenticatedApp key={session.user.id} />;
+}
+
+function AuthenticatedApp() {
   const [screen, setScreen] = useState("home");
+  const [signingOut, setSigningOut] = useState(false);
+  const [signOutError, setSignOutError] = useState("");
+
+  async function handleSignOut() {
+    setSignOutError("");
+    setSigningOut(true);
+    try {
+      const { error } = await supabase.auth.signOut({ scope: "local" });
+      if (error) throw error;
+    } catch {
+      setSignOutError("Çıkış yapılamadı. Lütfen tekrar deneyin.");
+    } finally {
+      setSigningOut(false);
+    }
+  }
 
   if (screen === "add") return <AddLoco onBack={() => setScreen("home")} />;
 
   return (
     <div className="home-screen">
+      <div className="session-controls">
+        <button type="button" onClick={handleSignOut} disabled={signingOut}>
+          {signingOut ? "Çıkış yapılıyor…" : "Çıkış yap"}
+        </button>
+        {signOutError && <p role="alert">{signOutError}</p>}
+      </div>
       <Home />
 
       <button

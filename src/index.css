@@ -90,6 +90,49 @@ button:focus-visible {
   }
 }
 
+.login-screen {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  min-height: 100dvh;
+  padding: 24px;
+}
+
+.login-form {
+  display: grid;
+  gap: 10px;
+  box-sizing: border-box;
+  width: min(100%, 390px);
+  padding: 24px;
+  border: 1px solid color-mix(in srgb, currentColor 24%, transparent);
+  border-radius: 12px;
+}
+
+.login-form h1 {
+  margin: 0 0 12px;
+  font-size: 1.8rem;
+}
+
+.login-form input {
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, currentColor 42%, transparent);
+  border-radius: 6px;
+  font: inherit;
+}
+
+.login-form button {
+  margin-top: 8px;
+  background-color: #800020;
+  color: white;
+}
+
+.session-controls {
+  display: grid;
+  justify-items: end;
+  padding: max(8px, env(safe-area-inset-top)) max(15px, env(safe-area-inset-right)) 0 15px;
+}
+
 .home-screen {
   --home-tab-bar-height: 64px;
   --home-tab-bar-space: calc(var(--home-tab-bar-height) + env(safe-area-inset-bottom, 0px));
