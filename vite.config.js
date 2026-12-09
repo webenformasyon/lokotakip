@@ -13,8 +13,8 @@ export default defineConfig({
         short_name: 'LokoTakip',
         start_url: '/',
         display: 'standalone',
-        background_color: '#ffffff',
-        theme_color: '#000000',
+        background_color: '#0F766E',
+        theme_color: '#0F766E',
         icons: [
           {
             src: '/icons/icon-192.png',

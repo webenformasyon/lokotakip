@@ -90,6 +90,29 @@ button:focus-visible {
   }
 }
 
+/* iOS standalone draws the system bars over these safe areas. */
+@media (display-mode: standalone) {
+  body::before,
+  body::after {
+    content: "";
+    position: fixed;
+    inset-inline: 0;
+    z-index: 1200;
+    background-color: #0f766e;
+    pointer-events: none;
+  }
+
+  body::before {
+    top: 0;
+    height: env(safe-area-inset-top, 0px);
+  }
+
+  body::after {
+    bottom: 0;
+    height: env(safe-area-inset-bottom, 0px);
+  }
+}
+
 .login-screen {
   display: grid;
   place-items: center;

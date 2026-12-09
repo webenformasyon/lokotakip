@@ -4,8 +4,8 @@
   "description": "Lokomotif takip ve bakım yönetim sistemi",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#242424",
-  "theme_color": "#FF6B35",
+  "background_color": "#0F766E",
+  "theme_color": "#0F766E",
   "orientation": "portrait-primary",
   "icons": [
     {
