@@ -166,6 +166,63 @@ button:focus-visible {
     calc(var(--home-tab-bar-space) + 84px) max(15px, env(safe-area-inset-left));
 }
 
+.compact-loco-group {
+  max-width: 100%;
+  min-width: 0;
+}
+
+.compact-loco-label {
+  display: inline-block;
+  margin: 0 0 8px;
+  padding: 4px 10px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  color: #fff;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.compact-loco-label[data-series="11"] {
+  background: #166534;
+}
+
+.compact-loco-label[data-series="24"] {
+  background: #b91c1c;
+}
+
+.compact-loco-label[data-series="15"] {
+  background: #fff;
+  border-color: #1d4ed8;
+  color: #1d4ed8;
+}
+
+.compact-loco-label[data-series="22-33"] {
+  background: linear-gradient(90deg, #b91c1c 50%, #1d4ed8 50%);
+}
+
+.compact-loco-columns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  align-items: flex-start;
+}
+
+.compact-loco-card {
+  position: relative;
+}
+
+.compact-loco-route {
+  position: absolute;
+  right: 5px;
+  bottom: 2px;
+  border-radius: 3px;
+  padding-inline: 3px;
+  background: #14532d;
+  color: #fff;
+  font-size: 0.625rem;
+  line-height: 1.1;
+}
+
 .home-tab-bar {
   position: fixed;
   z-index: 1000;

@@ -25,6 +25,12 @@ const trainAssignments = [
   "Sivas'a tren gider",
 ];
 
+const compactTrainLabels = new Map([
+  ["Samsun-Amasya çalışır", "Ams"],
+  ["Samsun-Zile çalışır", "Zile"],
+  ["Samsun-Sivas çalışır", "Svs"],
+]);
+
 function trainDescription(train) {
   if (typeof train === "string") return train;
   return train ? "Tren gider" : "Depoda";
@@ -1363,7 +1369,7 @@ export default function Home() {
 
           // Lokoları gruplara ayır
           const groups = {
-            '110': [],
+            '11': [],
             '24': [],
             '15': [],
             '22-33': [] // 22 ve 33 ile başlayanlar
@@ -1371,8 +1377,8 @@ export default function Home() {
 
           locos.forEach((loco) => {
             const name = loco.name.toString();
-            if (name.startsWith('110')) {
-              groups['110'].push(loco);
+            if (name.startsWith('11')) {
+              groups['11'].push(loco);
             } else if (name.startsWith('24')) {
               groups['24'].push(loco);
             } else if (name.startsWith('15')) {
@@ -1382,8 +1388,12 @@ export default function Home() {
             }
           });
 
-          // Grupları sırala (110, 24, 15, 22-33)
-          const groupOrder = ['110', '24', '15', '22-33'];
+          const groupLabels = [
+            ['11', '11 binlik'],
+            ['24', '24 binlik'],
+            ['15', '15 binlik'],
+            ['22-33', '22 ve 33 binlik'],
+          ];
 
           // Her grubu 3'erli sütunlara böl
           const renderGroupColumns = (groupLocos) => {
@@ -1402,21 +1412,16 @@ export default function Home() {
               flexWrap: "wrap",
               padding: "10px"
             }}>
-              {groupOrder.map((groupKey) => {
+              {groupLabels.map(([groupKey, label]) => {
                 const groupLocos = groups[groupKey];
                 if (groupLocos.length === 0) return null;
 
                 const columns = renderGroupColumns(groupLocos);
 
                 return (
-                  <div
-                    key={groupKey}
-                    style={{
-                      display: "flex",
-                      gap: "20px",
-                      alignItems: "flex-start"
-                    }}
-                  >
+                  <section className="compact-loco-group" key={groupKey} aria-labelledby={`compact-locos-${groupKey}`}>
+                    <h2 id={`compact-locos-${groupKey}`} className="compact-loco-label" data-series={groupKey}>{label}</h2>
+                    <div className="compact-loco-columns">
                     {columns.map((column, colIndex) => (
                       <div
                         key={colIndex}
@@ -1429,9 +1434,12 @@ export default function Home() {
                       >
                         {column.map((loco) => {
                           const isSelected = selectedLocoDetail && selectedLocoDetail.id === loco.id;
+                          const assignment = trainDescription(loco.train);
+                          const routeLabel = loco.status === "faal" ? compactTrainLabels.get(assignment.trim()) : undefined;
                           return (
                             <div
                               key={loco.id}
+                              className="compact-loco-card"
                               onClick={() => setSelectedLocoDetail(loco)}
                               style={{
                                 padding: "12px 20px",
@@ -1455,12 +1463,14 @@ export default function Home() {
                               }}
                             >
                               {loco.name}
+                              {routeLabel && <span className="compact-loco-route" title={assignment}>{routeLabel}</span>}
                             </div>
                           );
                         })}
                       </div>
                     ))}
-                  </div>
+                    </div>
+                  </section>
                 );
               })}
             </div>
