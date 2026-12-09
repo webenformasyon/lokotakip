@@ -1,6 +1,6 @@
 import { formatShortDate, shortMonths } from "./formatShortTimestamp.js";
 
-export const taskReminderPattern = /(\((?:Hatırlatma|Tarih):\s*(\d{1,2} [^\s)]+ [^\s)]+)\))/g;
+export const taskReminderPattern = /(\((?:Hatırlatma|Tarih):\s*(\d{1,2} [^\s)]+ [^\s)]+(?: \d{4})?)\))/g;
 
 const istanbulDate = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Istanbul" });
 
@@ -13,13 +13,20 @@ export function formatReminderDate(dateKey) {
 }
 
 export function resolveReminderDate(label, savedDates, referenceDate) {
+  const [day, month, , explicitYear] = label.split(" ");
+  const monthIndex = shortMonths.indexOf(month);
+  if (monthIndex < 0) return null;
+
+  if (explicitYear) {
+    const monthNumber = String(monthIndex + 1).padStart(2, "0");
+    const dateKey = `${explicitYear}-${monthNumber}-${day.padStart(2, "0")}`;
+    return formatReminderDate(dateKey) === label.slice(0, -5) ? dateKey : null;
+  }
+
   const savedDate = savedDates?.find((date) => formatReminderDate(date) === label);
   if (savedDate) return savedDate;
 
   // Older reminders stored a day, month and weekday without a year.
-  const [day, month] = label.split(" ");
-  const monthIndex = shortMonths.indexOf(month);
-  if (monthIndex < 0) return null;
   const anchor = new Date(`${referenceDate}T12:00:00`);
   let closestDate = null;
   let closestDistance = Infinity;

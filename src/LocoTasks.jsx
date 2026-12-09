@@ -156,18 +156,11 @@ export function TaskDialog({ loco, task, onClose, onSaved }) {
   const dateInputRef = useRef(null);
   const [description, setDescription] = useState(task?.description ?? "");
   const [dateInsertionPoint, setDateInsertionPoint] = useState(null);
-  const [reminderDates, setReminderDates] = useState(task?.reminder_dates ?? []);
   const [removalAction, setRemovalAction] = useState(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const trimmedDescription = description.trim();
-  const savedReminderDates = reminderDates.filter((date) => {
-    const label = formatReminderDate(date);
-    return [...trimmedDescription.matchAll(taskReminderPattern)].some(([, , text]) => text === label);
-  });
-  const hasReminderColumn = task && Object.hasOwn(task, "reminder_dates");
-  const remindersChanged = hasReminderColumn && savedReminderDates.join() !== task.reminder_dates.join();
-  const canSave = trimmedDescription && (trimmedDescription !== task?.description || remindersChanged);
+  const canSave = trimmedDescription && trimmedDescription !== task?.description;
 
   function focusDescription(cursor) {
     requestAnimationFrame(() => {
@@ -225,7 +218,7 @@ export function TaskDialog({ loco, task, onClose, onSaved }) {
     if (!event.target.value || dateInsertionPoint === null) return;
 
     const dateKey = event.target.value;
-    const date = formatReminderDate(dateKey);
+    const date = `${formatReminderDate(dateKey)} ${dateKey.split("-")[0]}`;
     const value = description.slice(0, dateInsertionPoint) + date + description.slice(dateInsertionPoint);
     if (value.length > taskDescriptionLimit) {
       setError("Tarih eklemek için görev metnini kısaltın.");
@@ -233,7 +226,6 @@ export function TaskDialog({ loco, task, onClose, onSaved }) {
     }
 
     setDescription(value);
-    setReminderDates((dates) => [...new Set([...dates, dateKey])]);
     setDateInsertionPoint(null);
     setError("");
     focusDescription(dateInsertionPoint + date.length + 1);
@@ -247,10 +239,8 @@ export function TaskDialog({ loco, task, onClose, onSaved }) {
     setError("");
     try {
       const tasks = supabase.from("locomotive_tasks");
-      const update = { description: trimmedDescription };
-      if (remindersChanged) update.reminder_dates = savedReminderDates;
       const { data, error } = await (task
-        ? tasks.update(update)
+        ? tasks.update({ description: trimmedDescription })
           .eq("id", task.id)
           .eq("locomotive_id", loco.id)
           .eq("description", task.description)

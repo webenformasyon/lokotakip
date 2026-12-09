@@ -6,8 +6,6 @@
 -- supabase/migrations/20261202002000_remove_locomotive_tasks.sql dosyasını çalıştırın.
 -- Mevcut train sütununu metin türüne geçirmek için
 -- supabase/migrations/20261203000000_locomotive_train_description.sql dosyasını çalıştırın.
--- Hatırlatma tarihlerini yıl bilgisiyle saklamak için
--- supabase/migrations/20261209000000_locomotive_task_reminders.sql dosyasını çalıştırın.
 
 -- ÖNCE MEVCUT YAPILARI SİL (Tekrar çalıştırma için)
 DROP TRIGGER IF EXISTS enforce_status_constraints ON locomotives;
